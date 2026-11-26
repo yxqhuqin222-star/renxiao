@@ -15,7 +15,8 @@
     .card { background:var(--surface); border:1px solid var(--line); border-radius:16px; padding:24px; margin-top:18px; box-shadow:0 8px 24px rgba(15,23,42,.05); }
     .form-grid { display:grid; grid-template-columns:2fr 1fr 1fr auto; gap:14px; align-items:end; margin-top:20px; }
     label { display:grid; gap:6px; color:var(--muted); font-size:13px; }
-    input { width:100%; border:1px solid #d7dde8; border-radius:9px; padding:10px 11px; color:var(--ink); background:#fff; }
+    .form-grid [hidden] { display:none; }
+    input,select { width:100%; border:1px solid #d7dde8; border-radius:9px; padding:10px 11px; color:var(--ink); background:#fff; }
     button,.btn { border:1px solid #d7dde8; border-radius:9px; padding:10px 14px; background:#fff; color:var(--ink); text-decoration:none; cursor:pointer; font:inherit; }
     .primary { background:var(--primary); border-color:var(--primary); color:#fff; } .danger { color:var(--danger); }
     .status { margin:0 0 18px; padding:12px 14px; border-radius:10px; background:#edf2ff; color:#2448cf; }
@@ -28,7 +29,7 @@
 <body>
   <main class="page">
     <header class="topbar">
-      <div><h1>人力成本管理</h1><p class="muted">按“流转模式 + 生效日期”维护人力成本，日期区间会自动衔接到下一条规则。</p></div>
+      <div><h1>人力成本管理</h1><p class="muted">大神按月配置人力成本基数，其他模式按生效日期配置单例子人力成本。</p></div>
       <a class="btn" href="{{ url_for('index') }}">返回看板</a>
     </header>
     {% if status %}<div class="status" role="status">{{ status }}</div>{% endif %}
@@ -36,20 +37,30 @@
       <h2 id="form-title">新增规则</h2>
       <form class="form-grid" action="{{ url_for('save_admin_rule') }}" method="post">
         <input type="hidden" name="rule_id" id="rule-id">
-        <label>流转模式<input name="mode" id="rule-mode" list="mode-options" required placeholder="例如：爆量再植课"></label>
-        <label>人力成本<input name="labor_cost" id="rule-cost" type="number" min="0" step="0.01" required placeholder="元/例子"></label>
-        <label>生效日期<input name="effective_date" id="rule-date" type="date" required></label>
+        <label>流转模式
+          <select name="mode" id="rule-mode" required>
+            <option value="" selected disabled>请选择流转模式</option>
+            {% for mode in modes %}<option value="{{ mode }}">{{ mode }}</option>{% endfor %}
+          </select>
+        </label>
+        <label><span id="cost-label">人力成本</span><input name="labor_cost" id="rule-cost" type="number" min="0" step="0.01" required placeholder="元/例子"></label>
+        <label id="date-label">生效日期<input name="effective_date" id="rule-date" type="date" required></label>
+        <label id="month-label" hidden>适用月份<input name="month" id="rule-month" type="month" pattern="[0-9]{4}-[0-9]{2}" placeholder="YYYY-MM" disabled></label>
         <button class="primary" type="submit" id="save-button">保存规则</button>
       </form>
-      <datalist id="mode-options">{% for mode in modes %}<option value="{{ mode }}">{% endfor %}</datalist>
-      <p class="hint">同一模式的规则按生效日期分段：某天使用不晚于该天的最近一条规则。保存后会自动使用当前固定文件重算本地结果。</p>
+      <p class="hint" id="date-hint">按日期配置的规则持续到下一条规则生效。</p>
+      <p class="hint" id="month-hint" hidden>大神单例子人力成本 = 基数 ÷ 人效 + 7。基数仅用于所选月份。未配置时，2026 年 10 月用 {{ dashen_october_default }}，其他月份用 {{ dashen_default }}。</p>
+      <p class="hint">保存后自动重算本地看板。</p>
     </section>
     <section class="card" aria-labelledby="list-title">
       <h2 id="list-title">已配置规则</h2>
       {% if rules %}
-      <table><thead><tr><th>流转模式</th><th>人力成本</th><th>生效日期</th><th>操作</th></tr></thead><tbody>
+      <table><thead><tr><th>流转模式</th><th>成本规则</th><th>生效日期 / 月份</th><th>操作</th></tr></thead><tbody>
         {% for rule in rules %}<tr>
-          <td>{{ rule['流转模式'] }}</td><td class="cost">{{ '%.2f'|format(rule['人力成本']) }}</td><td>{{ rule['生效日期'] }}</td>
+          {% set is_dashen = rule['流转模式'] == '大神' %}
+          <td>{{ rule['流转模式'] }}</td>
+          <td class="cost">{{ '%.2f'|format(rule['人力成本']) }}{% if is_dashen %} ÷ 人效 + 7{% else %} 元/例子{% endif %}</td>
+          <td>{{ rule['生效日期'][:7] if is_dashen else rule['生效日期'] }}</td>
           <td class="actions"><button type="button" data-edit='{{ rule|tojson|forceescape }}'>编辑</button><form action="{{ url_for('delete_admin_rule') }}" method="post" onsubmit="return confirm('确认删除这条人力成本规则？');"><input type="hidden" name="rule_id" value="{{ rule['id'] }}"><button class="danger" type="submit">删除</button></form></td>
         </tr>{% endfor %}
       </tbody></table>
@@ -57,12 +68,35 @@
     </section>
   </main>
   <script>
+    const modeSelect = document.querySelector('#rule-mode');
+    const costInput = document.querySelector('#rule-cost');
+    const dateInput = document.querySelector('#rule-date');
+    const monthInput = document.querySelector('#rule-month');
+
+    function updateRuleFields() {
+      const monthly = modeSelect.value === '大神';
+      document.querySelector('#cost-label').textContent = monthly ? '人力成本基数' : '人力成本';
+      costInput.placeholder = monthly ? '例如 476' : '元/例子';
+      document.querySelector('#date-label').hidden = monthly;
+      document.querySelector('#month-label').hidden = !monthly;
+      document.querySelector('#date-hint').hidden = monthly;
+      document.querySelector('#month-hint').hidden = !monthly;
+      dateInput.required = !monthly;
+      dateInput.disabled = monthly;
+      monthInput.required = monthly;
+      monthInput.disabled = !monthly;
+    }
+
+    modeSelect.addEventListener('change', updateRuleFields);
+    updateRuleFields();
     document.querySelectorAll('[data-edit]').forEach((button) => button.addEventListener('click', () => {
       const rule = JSON.parse(button.dataset.edit);
       document.querySelector('#rule-id').value = rule.id;
-      document.querySelector('#rule-mode').value = rule['流转模式'];
-      document.querySelector('#rule-cost').value = rule['人力成本'];
-      document.querySelector('#rule-date').value = rule['生效日期'];
+      modeSelect.value = rule['流转模式'];
+      costInput.value = rule['人力成本'];
+      dateInput.value = rule['生效日期'];
+      monthInput.value = rule['生效日期'].slice(0, 7);
+      updateRuleFields();
       document.querySelector('#save-button').textContent = '保存修改';
       document.querySelector('#form-title').textContent = '编辑规则';
       window.scrollTo({ top: 0, behavior: 'smooth' });

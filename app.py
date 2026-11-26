@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import math
 import os
 import sqlite3
 import shutil
@@ -722,24 +723,45 @@ def delete_announcement():
 
 @app.route("/admin", methods=["GET"])
 def admin():
-    return render_template("admin.html", rules=load_labor_cost_rules(), modes=distinct_modes(), status=request.args.get("status"))
+    return render_template(
+        "admin.html",
+        rules=load_labor_cost_rules(),
+        modes=sorted(S.MODE_ORDER),
+        dashen_default=f"{S.DSHEN_LABOR_NUMERATOR:g}",
+        dashen_october_default=f"{S.DSHEN_OCTOBER_2026_LABOR_NUMERATOR:g}",
+        status=request.args.get("status"),
+    )
 
 
 @app.route("/admin/rules", methods=["POST"])
 def save_admin_rule():
     mode = (request.form.get("mode") or "").strip()
+    if mode == "大神池":
+        mode = "大神"
+    if mode not in S.MODE_ORDER:
+        return redirect(url_for("admin", status="保存失败，请从下拉框选择流转模式。"))
     effective_date = (request.form.get("effective_date") or "").strip()
+    month = (request.form.get("month") or "").strip()
     cost_text = (request.form.get("labor_cost") or "").strip()
     rule_id_text = (request.form.get("rule_id") or "").strip()
     try:
         cost = float(cost_text)
         rule_id = int(rule_id_text) if rule_id_text else None
-        datetime.strptime(effective_date, "%Y-%m-%d")
-        if not mode or cost < 0:
+        if mode == "大神" and month:
+            effective_date = f"{month}-01"
+        parsed_date = datetime.strptime(effective_date, "%Y-%m-%d").date()
+        if not math.isfinite(cost) or cost < 0 or (mode == "大神" and parsed_date.day != 1):
             raise ValueError
+        effective_date = parsed_date.isoformat()
         save_labor_cost_rule(mode, cost, effective_date, rule_id)
-    except (TypeError, ValueError, sqlite3.IntegrityError):
-        return redirect(url_for("admin", status="保存失败：请填写流转模式、有效日期和不小于 0 的人力成本。"))
+    except sqlite3.IntegrityError:
+        return redirect(url_for("admin", status="该模式在所选日期或月份已有规则，请编辑已有规则。"))
+    except (TypeError, ValueError):
+        status = (
+            "保存失败，请填写有效月份和不小于 0 的人力成本基数。"
+            if mode == "大神" else "保存失败，请填写流转模式、有效日期和不小于 0 的人力成本。"
+        )
+        return redirect(url_for("admin", status=status))
     recalculated, detail = _recalculate_fixed_data()
     prefix = "已保存规则；" if recalculated else "规则已保存，但结果未重算；"
     return redirect(url_for("admin", status=prefix + detail))
@@ -751,7 +773,9 @@ def delete_admin_rule():
         delete_labor_cost_rule(int(request.form.get("rule_id", "")))
     except (TypeError, ValueError):
         return redirect(url_for("admin", status="删除失败：规则编号无效。"))
-    return redirect(url_for("admin", status="规则已删除。"))
+    recalculated, detail = _recalculate_fixed_data()
+    prefix = "规则已删除。" if recalculated else "规则已删除，结果重算失败。"
+    return redirect(url_for("admin", status=prefix + detail))
 
 
 @app.route("/upload", methods=["POST"])

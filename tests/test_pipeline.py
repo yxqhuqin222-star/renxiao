@@ -24,6 +24,19 @@ class TestPipeline(unittest.TestCase):
                     pipeline.labor_cost("大神", 4, day, rules=[]),
                 )
 
+    def test_dashen_monthly_rules_use_the_formula_and_only_apply_to_the_selected_month(self):
+        rules = [
+            {"流转模式": "大神", "人力成本": 500, "生效日期": "2026-10-01"},
+            {"流转模式": "大神", "人力成本": 524, "生效日期": "2026-11-01"},
+            {"流转模式": "9.9池", "人力成本": 87, "生效日期": "2026-10-01"},
+        ]
+
+        self.assertEqual(132, pipeline.labor_cost("大神", 4, "2026-10-31", rules))
+        self.assertEqual(138, pipeline.labor_cost("大神", 4, "2026-11-01", rules))
+        self.assertEqual(105.75, pipeline.labor_cost("大神", 4, "2026-12-01", rules))
+        self.assertIsNone(pipeline.labor_cost("大神", 0, "2026-11-01", rules))
+        self.assertEqual(87, pipeline.labor_cost("9.9池", 4, "2026-12-01", rules))
+
     def test_normalize_date_accepts_common_input_formats(self):
         self.assertEqual("2026-08-19", pipeline.normalize_date("2026-08-19"))
         self.assertEqual("2026-08-19", pipeline.normalize_date("20260819"))

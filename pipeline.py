@@ -162,20 +162,23 @@ def labor_cost(mode: str, efficiency: float, day: str | None = None, rules: list
         rules = load_labor_cost_rules()
     matching = [
         row for row in rules
-        if row["流转模式"] == mode and (not day or row["生效日期"] <= day)
+        if row["流转模式"] == mode
+        and (not day or row["生效日期"] <= day)
+        and (mode != "大神" or not day or row["生效日期"][:7] == day[:7])
     ]
-    if matching:
-        return float(max(matching, key=lambda row: row["生效日期"])["人力成本"])
-    if mode in S.LABOR_COST_RULES:
-        return S.LABOR_COST_RULES[mode]
-    if mode == "大神" and efficiency:
+    configured = float(max(matching, key=lambda row: row["生效日期"])["人力成本"]) if matching else None
+    if mode == "大神":
+        if not efficiency:
+            return None
         numerator = (
             S.DSHEN_OCTOBER_2026_LABOR_NUMERATOR
             if day and "2026-10-01" <= day < "2026-11-01"
             else S.DSHEN_LABOR_NUMERATOR
         )
+        if configured is not None:
+            numerator = configured
         return numerator / efficiency + S.DSHEN_LABOR_EXTRA
-    return None
+    return configured if configured is not None else S.LABOR_COST_RULES.get(mode)
 
 
 def compute_result(
