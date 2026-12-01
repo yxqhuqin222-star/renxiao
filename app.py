@@ -637,6 +637,7 @@ def index():
         item["人效_display"] = _fmt_num(row["人效"], 1)
         item["人效目标_display"] = _fmt_num(row["人效目标"], 1)
         item["单量_display"] = _fmt_int(row["单量"])
+        item["出勤_display"] = _fmt_int(row.get("出勤"))
         item["线路成本_display"] = _fmt_cost(row["线路成本"])
         item["单例子结算成本_display"] = _fmt_cost(row["单例子结算成本"])
         item["接通转化率_display"] = _fmt_rate(row["接通转化率"])

@@ -193,13 +193,14 @@ CLIENT_JS = r"""
           '<td class="num">' + fmtNum(r['人效'], 1) + '</td>' +
           '<td class="num">' + fmtNum(r['人效目标'], 1) + '</td>' +
           '<td class="num">' + fmtInt(r['单量']) + '</td>' +
+          '<td class="num">' + fmtInt(r['出勤']) + '</td>' +
           '<td class="num">' + fmtCost(r['线路成本']) + '</td>' +
           '<td class="num">' + fmtCost(r['单例子结算成本']) + '</td>' +
           '<td class="num">' + fmtRate(r['接通转化率']) + '</td>' +
           '</tr>';
       }).join('');
       wrap.innerHTML = '<table><thead><tr>' +
-        '<th>日期</th><th>流转模式</th><th>学部</th>' + (f.periods.length ? '<th>流量期次</th>' : '') + '<th>人效</th><th>人效目标</th><th>单量</th>' +
+        '<th>日期</th><th>流转模式</th><th>学部</th>' + (f.periods.length ? '<th>流量期次</th>' : '') + '<th>人效</th><th>人效目标</th><th>单量</th><th>出勤</th>' +
         '<th>线路成本</th><th>单例子结算成本</th><th>接通转化率</th>' +
         '</tr></thead><tbody>' + body + '</tbody></table>';
     }

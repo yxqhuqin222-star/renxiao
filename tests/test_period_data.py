@@ -68,6 +68,8 @@ class TestPeriodData(unittest.TestCase):
             html = response.get_data(as_text=True)
             self.assertIn("所选期次完整日期", html)
             self.assertIn("2026-11-02", html)
+            self.assertIn("<th>出勤</th>", html)
+            self.assertIn(">5<", html)
             self.assertIn(">3.3<", html)
             download = client.get("/download", query_string={"table_period": "寒1期", "table_xuebu": "高中"})
             workbook = openpyxl.load_workbook(io.BytesIO(download.data), read_only=True)

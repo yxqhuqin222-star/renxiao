@@ -2989,6 +2989,7 @@
                   <th>人效</th>
                   <th>人效目标</th>
                   <th>单量</th>
+                  <th>出勤</th>
                   <th>线路成本</th>
                   <th>单例子结算成本</th>
                   <th>接通转化率</th>
@@ -3004,6 +3005,7 @@
                     <td class="num">5.2</td>
                     <td class="num">4.9</td>
                     <td class="num">28</td>
+                    <td class="num">38</td>
                     <td class="num">29.1</td>
                     <td class="num">60.1</td>
                     <td class="num">0.32%</td>
@@ -3017,6 +3019,7 @@
                     <td class="num">5.2</td>
                     <td class="num">4.9</td>
                     <td class="num">69</td>
+                    <td class="num">38</td>
                     <td class="num">16.5</td>
                     <td class="num">47.5</td>
                     <td class="num">0.59%</td>
@@ -3030,6 +3033,7 @@
                     <td class="num">5.2</td>
                     <td class="num">4.9</td>
                     <td class="num">33</td>
+                    <td class="num">38</td>
                     <td class="num">10.1</td>
                     <td class="num">41.1</td>
                     <td class="num">1.01%</td>
@@ -3540,13 +3544,14 @@
           '<td class="num">' + fmtNum(r['人效'], 1) + '</td>' +
           '<td class="num">' + fmtNum(r['人效目标'], 1) + '</td>' +
           '<td class="num">' + fmtInt(r['单量']) + '</td>' +
+          '<td class="num">' + fmtInt(r['出勤']) + '</td>' +
           '<td class="num">' + fmtCost(r['线路成本']) + '</td>' +
           '<td class="num">' + fmtCost(r['单例子结算成本']) + '</td>' +
           '<td class="num">' + fmtRate(r['接通转化率']) + '</td>' +
           '</tr>';
       }).join('');
       wrap.innerHTML = '<table><thead><tr>' +
-        '<th>日期</th><th>流转模式</th><th>学部</th>' + (f.periods.length ? '<th>流量期次</th>' : '') + '<th>人效</th><th>人效目标</th><th>单量</th>' +
+        '<th>日期</th><th>流转模式</th><th>学部</th>' + (f.periods.length ? '<th>流量期次</th>' : '') + '<th>人效</th><th>人效目标</th><th>单量</th><th>出勤</th>' +
         '<th>线路成本</th><th>单例子结算成本</th><th>接通转化率</th>' +
         '</tr></thead><tbody>' + body + '</tbody></table>';
     }
