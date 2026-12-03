@@ -130,7 +130,7 @@ class TestPipeline(unittest.TestCase):
             pipeline.upsert_rows(
                 [
                     ("2026-08-01", "大神", "小学", 4.0, 4.5, 10.0, 100.0, 0.01, 10.0, 2.5, 10.0, 1000.0),
-                    ("2026-08-02", "爆量本地化", "初中", 2.0, 2.5, 20.0, 110.0, 0.02, 20.0, 10.0, 20.0, 1000.0),
+                    ("2026-08-02", "爆量再植课", "初中", 2.0, 2.5, 20.0, 110.0, 0.02, 20.0, 10.0, 20.0, 1000.0),
                     ("2026-08-03", "爆量算法池", "其他", 5.0, 5.5, 30.0, 120.0, 0.03, 30.0, 6.0, 30.0, 1000.0),
                 ]
             )
@@ -154,13 +154,14 @@ class TestPipeline(unittest.TestCase):
                 ("2026-08-01", "大神", "高中", 4.0, 4.5, 10.0, 100.0, 0.1, 10.0, 2.5, 10.0, 100.0),
                 ("2026-08-01", "9.9池", "高中", 2.0, 2.5, 20.0, 200.0, 0.2, 20.0, 10.0, 20.0, 100.0),
                 ("2026-08-02", "爆量未加微", "高中", 2.0, 2.5, 20.0, 300.0, 0.3, 30.0, 15.0, 30.0, 100.0),
+                ("2026-08-03", "爆量本地化", "高中", 2.0, 2.5, 20.0, 400.0, 0.4, 40.0, 20.0, 40.0, 100.0),
             ])
 
             self.assertEqual(["大神"], pipeline.distinct_modes())
             self.assertEqual(["2026-08-01"], pipeline.distinct_dates())
             self.assertEqual("2026-08-01", pipeline.latest_date())
             self.assertEqual(["大神"], [row["流转模式"] for row in pipeline.fetch_filtered()])
-            self.assertEqual([], pipeline.fetch_filtered(view="all", mode=["9.9池", "爆量未加微"]))
+            self.assertEqual([], pipeline.fetch_filtered(view="all", mode=["9.9池", "爆量未加微", "爆量本地化"]))
             self.assertEqual([{"日期": "2026-08-01", "聚合单例子结算成本": 100, "总单量": 10}],
                              pipeline.fetch_cost_trend(view="7d"))
             self.assertEqual([{"日期": "2026-08-01", "聚合接通转化率": 0.1, "总单量": 10, "总AI接通数": 100}],

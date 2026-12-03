@@ -48,7 +48,7 @@ COST_DECIMALS = 4
 XUBU_ORDER = {"小学": 1, "初中": 2, "高中": 3}
 XUBU_WHITELIST = list(XUBU_ORDER.keys())
 MODE_ORDER = {"大神": 1, "9.9池": 2, "爆量算法池": 3, "爆量再植课": 4, "爆量未加微": 5, "爆量本地化": 6}
-DASHBOARD_HIDDEN_MODES = ("爆量未加微", "9.9池")
+DASHBOARD_HIDDEN_MODES = ("爆量未加微", "9.9池", "爆量本地化")
 
 DATE_PATTERN = r"^\d{4}-\d{2}-\d{2}$"
 HOST = "0.0.0.0"
