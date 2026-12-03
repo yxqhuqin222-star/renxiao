@@ -53,7 +53,7 @@ def select_period_data(
         department = str(row.get("学部") or "").strip()
         period = normalize_period(row.get("流量期次"))
         mode = str(row.get("模式") or "").strip()
-        if not day or (modes and mode not in modes):
+        if not day or mode in S.DASHBOARD_HIDDEN_MODES or (modes and mode not in modes):
             continue
         if any(department == x and period == p and start <= day <= end for x, p, start, end in selected_ranges):
             selected_tongshi.append(row)
@@ -61,7 +61,9 @@ def select_period_data(
     for row in zhuanhua:
         day = normalize_date(row.get("日期"))
         mode = str(row.get("流转模式") or "").strip()
-        if day and (not modes or mode in modes) and any(start <= day <= end for _, _, start, end in selected_ranges):
+        if not day or mode in S.DASHBOARD_HIDDEN_MODES or (modes and mode not in modes):
+            continue
+        if any(start <= day <= end for _, _, start, end in selected_ranges):
             selected_zhuanhua.append(row)
     return selected_tongshi, selected_zhuanhua
 

@@ -315,8 +315,13 @@ def upsert_rows(rows: list[tuple[Any, ...]]) -> None:
         conn.close()
 
 
-def _xuebu_in_sql() -> str:
-    return "学部 IN (" + ",".join("?" for _ in S.XUBU_WHITELIST) + ")"
+def _dashboard_scope() -> tuple[str, list[str]]:
+    departments = ",".join("?" for _ in S.XUBU_WHITELIST)
+    hidden_modes = ",".join("?" for _ in S.DASHBOARD_HIDDEN_MODES)
+    return (
+        f"学部 IN ({departments}) AND 流转模式 NOT IN ({hidden_modes})",
+        [*S.XUBU_WHITELIST, *S.DASHBOARD_HIDDEN_MODES],
+    )
 
 
 def _rank_sql(column: str, order: dict[str, int]) -> str:
@@ -334,8 +339,8 @@ def fetch_filtered(
     init_db()
     conn = sqlite3.connect(S.DB_PATH)
     conn.row_factory = sqlite3.Row
-    where = [_xuebu_in_sql()]
-    params: list[Any] = list(S.XUBU_WHITELIST)
+    scope, params = _dashboard_scope()
+    where = [scope]
 
     _apply_date_filter(where, params, view, start, end)
 
@@ -385,8 +390,9 @@ def _normalize_xuebus(xuebu: str | list[str] | tuple[str, ...] | None) -> list[s
 
 def _apply_date_filter(where: list[str], params: list[Any], view: str, start: str | None, end: str | None) -> None:
     if view == "latest":
-        where.append("日期 = (SELECT MAX(日期) FROM result WHERE " + _xuebu_in_sql() + ")")
-        params += list(S.XUBU_WHITELIST)
+        scope, scope_params = _dashboard_scope()
+        where.append(f"日期 = (SELECT MAX(日期) FROM result WHERE {scope})")
+        params.extend(scope_params)
     elif view == "custom":
         normalized_start = normalize_date(start)
         normalized_end = normalize_date(end)
@@ -398,8 +404,9 @@ def _apply_date_filter(where: list[str], params: list[Any], view: str, start: st
             params.append(normalized_end)
     elif view in {"7d", "30d"}:
         days_before_latest = 7 if view == "7d" else 29
-        where.append("日期 >= DATE((SELECT MAX(日期) FROM result WHERE " + _xuebu_in_sql() + "), ?)")
-        params.extend(S.XUBU_WHITELIST)
+        scope, scope_params = _dashboard_scope()
+        where.append(f"日期 >= DATE((SELECT MAX(日期) FROM result WHERE {scope}), ?)")
+        params.extend(scope_params)
         params.append(f"-{days_before_latest} days")
     elif view and view != "all" and normalize_date(view):
         where.append("日期 = ?")
@@ -416,8 +423,8 @@ def fetch_cost_trend(
     init_db()
     conn = sqlite3.connect(S.DB_PATH)
     conn.row_factory = sqlite3.Row
-    where = [_xuebu_in_sql(), "COALESCE(单量, 0) > 0"]
-    params: list[Any] = list(S.XUBU_WHITELIST)
+    scope, params = _dashboard_scope()
+    where = [scope, "COALESCE(单量, 0) > 0"]
 
     _apply_date_filter(where, params, view, start, end)
 
@@ -452,8 +459,8 @@ def fetch_conversion_rate_trend(
     init_db()
     conn = sqlite3.connect(S.DB_PATH)
     conn.row_factory = sqlite3.Row
-    where = [_xuebu_in_sql(), "COALESCE(单量, 0) > 0"]
-    params: list[Any] = list(S.XUBU_WHITELIST)
+    scope, params = _dashboard_scope()
+    where = [scope, "COALESCE(单量, 0) > 0"]
 
     _apply_date_filter(where, params, view, start, end)
 
@@ -481,9 +488,9 @@ def fetch_conversion_rate_trend(
 def distinct_modes() -> list[str]:
     init_db()
     conn = sqlite3.connect(S.DB_PATH)
+    scope, params = _dashboard_scope()
     rows = conn.execute(
-        "SELECT DISTINCT 流转模式 FROM result WHERE " + _xuebu_in_sql() + " ORDER BY 流转模式",
-        list(S.XUBU_WHITELIST),
+        f"SELECT DISTINCT 流转模式 FROM result WHERE {scope} ORDER BY 流转模式", params,
     ).fetchall()
     conn.close()
     return [row[0] for row in rows]
@@ -492,9 +499,9 @@ def distinct_modes() -> list[str]:
 def distinct_dates() -> list[str]:
     init_db()
     conn = sqlite3.connect(S.DB_PATH)
+    scope, params = _dashboard_scope()
     rows = conn.execute(
-        "SELECT DISTINCT 日期 FROM result WHERE " + _xuebu_in_sql() + " ORDER BY 日期 DESC",
-        list(S.XUBU_WHITELIST),
+        f"SELECT DISTINCT 日期 FROM result WHERE {scope} ORDER BY 日期 DESC", params,
     ).fetchall()
     conn.close()
     return [row[0] for row in rows]
@@ -503,7 +510,8 @@ def distinct_dates() -> list[str]:
 def latest_date() -> str | None:
     init_db()
     conn = sqlite3.connect(S.DB_PATH)
-    row = conn.execute("SELECT MAX(日期) FROM result WHERE " + _xuebu_in_sql(), list(S.XUBU_WHITELIST)).fetchone()
+    scope, params = _dashboard_scope()
+    row = conn.execute(f"SELECT MAX(日期) FROM result WHERE {scope}", params).fetchone()
     conn.close()
     return row[0] if row else None
 
