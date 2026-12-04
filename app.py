@@ -1,7 +1,10 @@
 from __future__ import annotations
 
+import io
+import json
 import math
 import os
+import re
 import sqlite3
 import shutil
 import socket
@@ -14,7 +17,10 @@ from urllib.parse import urlparse, urlencode
 from zoneinfo import ZoneInfo
 
 from flask import Flask, abort, redirect, render_template, request, send_file, send_from_directory, url_for
+from openpyxl import Workbook
+from werkzeug.exceptions import RequestEntityTooLarge
 
+import channel_cost as channel_data
 from config import settings as S
 from period_data import build_period_rows, period_ranges
 from pipeline import (
@@ -43,6 +49,7 @@ PUBLIC_PAGES_URL = "https://yxqhuqin222-star.github.io/renxiao/"
 DEFAULT_GITHUB_PROXY = "http://127.0.0.1:21081"
 ANNOUNCEMENT_MAX_LENGTH = 5000
 PERIOD_MAPPING_PATH = PROJECT_DIR.parent.parent / "rizhuizong" / "tongji_target.xlsx"
+CHANNEL_COST_PAGE_SIZE = 50
 
 FAVICON_FILES = {
     "android-chrome-192x192.png",
@@ -673,6 +680,124 @@ def index():
         table_reset_url=_url_with_filters(("chart", chart_filters), ("rate_chart", rate_chart_filters), ("table", _default_filters(include_xuebu=True, view="latest"))),
         status=status,
     )
+
+
+def _channel_cost_sort(value):
+    if isinstance(value, (int, float)):
+        return value
+    parts = re.split(r"(\d+(?:\.\d+)?)", value.casefold())
+    return tuple(float(part) if index % 2 else part for index, part in enumerate(parts))
+
+
+def _export_channel_cost(rows, fields):
+    workbook = Workbook()
+    sheet = workbook.active
+    sheet.title = "渠道成本"
+    sheet.append(list(fields.values()))
+    for number, row in enumerate(rows, 2):
+        sheet.append([row[key] for key in fields])
+        for cell, key in zip(sheet[number], fields):
+            if key in channel_data.FILTERS:
+                cell.data_type = "s"
+            else:
+                cell.number_format = "#,##0"
+    output = io.BytesIO()
+    workbook.save(output)
+    output.seek(0)
+    stamp = request.args.get("stamp", "")
+    if not re.fullmatch(r"[0-9]{12}", stamp):
+        stamp = datetime.now(ZoneInfo("Asia/Shanghai")).strftime("%Y%m%d%H%M")
+    return send_file(output, as_attachment=True, download_name=f"渠道成本_{stamp}.xlsx")
+
+
+@app.route("/channel-cost", methods=["GET", "POST"])
+def channel_cost():
+    filters = channel_data.FILTERS
+    available_metrics = channel_data.METRICS
+    selected = {key: request.args.getlist(key) for key in filters if request.args.getlist(key)}
+    chosen = request.args.getlist("metric") if "metrics_set" in request.args else available_metrics
+    metrics = {key: label for key, label in available_metrics.items() if key in chosen}
+    fields = {**filters, **metrics}
+    sort = request.args.get("sort", "year")
+    if sort not in fields:
+        sort = "year"
+    direction = request.args.get("direction", "desc")
+    if direction not in ("asc", "desc"):
+        direction = "desc"
+    query = {**selected, "metrics_set": "1", "metric": list(metrics), "sort": sort, "direction": direction}
+
+    upload_error = None
+    status = 200
+    if request.method == "POST":
+        try:
+            upload = request.files.get("workbook")
+            if not upload or not upload.filename or not upload.filename.lower().endswith(".xlsx"):
+                raise channel_data.InvalidChannelCostWorkbook("请选择 .xlsx 文件。")
+            rows = channel_data.read_channel_cost_workbook(upload.stream)
+            channel_data.replace_channel_cost_records(S.CHANNEL_COST_RECORDS_PATH, rows)
+        except channel_data.InvalidChannelCostWorkbook as exc:
+            upload_error, status = str(exc), 400
+        except RequestEntityTooLarge:
+            upload_error, status = "文件大小超过 32 MB。", 413
+        except OSError:
+            app.logger.exception("Failed to update channel cost records")
+            upload_error, status = "无法保存渠道成本数据，请检查本地服务。", 503
+        else:
+            return redirect(url_for("channel_cost", updated=1), code=303)
+
+    try:
+        try:
+            with S.CHANNEL_COST_RECORDS_PATH.open(encoding="utf-8") as saved:
+                rows = json.load(saved)
+        except FileNotFoundError:
+            rows = channel_data.read_channel_cost_workbook(S.CHANNEL_COST_PATH)
+    except FileNotFoundError:
+        error = "找不到成本记录demo.xlsx，请上传渠道成本 Excel。"
+    except channel_data.InvalidChannelCostWorkbook as exc:
+        error = f"成本记录demo.xlsx：{exc}"
+    except (OSError, ValueError):
+        app.logger.exception("Failed to load channel cost records")
+        error = "无法读取渠道成本数据。"
+    else:
+        error = None
+
+    if error:
+        return render_template(
+            "channel_cost.html", error=error, upload_error=upload_error, query=query,
+        ), status if upload_error else 503
+
+    options = {key: sorted({row[key] for row in rows}, key=_channel_cost_sort) for key in filters}
+    selected_sets = {key: set(values) for key, values in selected.items()}
+    rows = [
+        row for row in rows
+        if all(row[key] in values for key, values in selected_sets.items())
+    ]
+    rows.sort(key=lambda row: _channel_cost_sort(row[sort]), reverse=direction == "desc")
+    if request.method == "GET" and request.args.get("export") == "1":
+        return _export_channel_cost(rows, fields)
+
+    total = len(rows)
+    page_count = max(1, math.ceil(total / CHANNEL_COST_PAGE_SIZE))
+    page = min(max(1, request.args.get("page", 1, type=int)), page_count)
+    start = (page - 1) * CHANNEL_COST_PAGE_SIZE
+    return render_template(
+        "channel_cost.html",
+        upload_error=upload_error,
+        updated_total=total if request.method == "GET" and request.args.get("updated") == "1" else None,
+        filters=filters,
+        options=options,
+        selected=selected,
+        available_metrics=available_metrics,
+        metrics=metrics,
+        fields=fields,
+        sort=sort,
+        direction=direction,
+        rows=rows[start:start + CHANNEL_COST_PAGE_SIZE],
+        total=total,
+        page=page,
+        page_count=page_count,
+        query=query,
+    ), status
 
 
 @app.route("/announcements/save", methods=["POST"])

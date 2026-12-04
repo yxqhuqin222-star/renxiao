@@ -11,3 +11,5 @@ docs/.edgeone/
 .workbuddy/
 scripts/publish_readonly.sh
 output/logs/
+/data/uploads/.channel-cost*
+/data/uploads/成本记录demo.xlsx

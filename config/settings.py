@@ -14,6 +14,8 @@ OUTPUT_DIR = BASE_DIR / "output"
 FIXED_TONGSHI_PATH = UPLOAD_DIR / "tongshi_demo.xlsx"
 FIXED_ZHUANHUA_PATH = UPLOAD_DIR / "zhuanhua_demo.xlsx"
 FIXED_MUBIAO_PATH = UPLOAD_DIR / "renxiaomubiao_demo.xlsx"
+CHANNEL_COST_PATH = UPLOAD_DIR / "成本记录demo.xlsx"
+CHANNEL_COST_RECORDS_PATH = UPLOAD_DIR / ".channel-cost.json"
 
 RESULT_HEADERS = [
     "日期",

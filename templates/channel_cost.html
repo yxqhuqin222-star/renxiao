@@ -1,0 +1,294 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>渠道成本｜人效、成本监控</title>
+  <style>
+    :root { --bg:#f5f7fb; --surface:#fff; --ink:#17202e; --muted:#596579; --line:#d7dde8; --primary:#315cf6; }
+    * { box-sizing:border-box; }
+    body { margin:0; background:var(--bg); color:var(--ink); font:14px/1.5 "PingFang SC",-apple-system,BlinkMacSystemFont,"Hiragino Sans GB","Microsoft YaHei",sans-serif; }
+    .page { max-width:1440px; margin:auto; padding:20px clamp(12px,3vw,32px) 40px; }
+    header, .toolbar, .actions, .pagination, .upload-form { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+    header, .toolbar { justify-content:space-between; }
+    h1 { margin:0; font-size:24px; }
+    .card, .upload-form { margin-top:12px; padding:12px; background:var(--surface); border:1px solid var(--line); border-radius:10px; min-width:0; }
+    .btn, .search { min-height:34px; padding:6px 10px; border:1px solid var(--line); border-radius:6px; background:var(--surface); color:var(--ink); font:inherit; }
+    .btn { display:inline-flex; align-items:center; cursor:pointer; text-decoration:none; white-space:nowrap; }
+    .btn:hover { background:#f0f3f8; }
+    .btn.primary { background:var(--primary); border-color:var(--primary); color:#fff; }
+    .btn.primary:hover { background:#2448cf; }
+    .btn:disabled { color:var(--muted); background:#f0f3f8; cursor:default; }
+    :focus-visible { outline:2px solid var(--primary); outline-offset:2px; }
+    input, button { font:inherit; }
+    input[type=file] { max-width:100%; }
+    input[type=checkbox] { margin:0; width:16px; height:16px; accent-color:var(--primary); }
+    [hidden] { display:none !important; }
+    .status { margin:12px 0 0; padding:9px 12px; border-radius:6px; background:#eaf7ef; color:#185c37; overflow-wrap:anywhere; }
+    .status.error { background:#fef1f0; color:#9d2219; }
+    .filters { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,155px),1fr)); gap:10px; }
+    .filter { min-width:0; position:relative; }
+    .filter-name { display:block; margin-bottom:4px; color:var(--muted); font-size:13px; }
+    summary { list-style:none; }
+    summary::-webkit-details-marker { display:none; }
+    summary.btn { width:100%; justify-content:space-between; gap:6px; }
+    summary.btn::after { content:"▾"; }
+    details[open] > summary.btn::after { content:"▴"; }
+    .selection { overflow:hidden; text-overflow:ellipsis; }
+    .choices { padding:10px; border:1px solid var(--line); border-radius:6px; background:var(--surface); }
+    .filter .choices { position:absolute; inset:100% 0 auto; z-index:2; margin-top:4px; box-shadow:0 6px 14px #17202e1a; }
+    .search { width:100%; }
+    .choices .actions { margin-top:8px; }
+    .option-list { display:grid; gap:2px; max-height:220px; overflow:auto; margin-top:6px; }
+    .option { display:flex; align-items:center; gap:8px; padding:5px 3px; overflow-wrap:anywhere; cursor:pointer; }
+    .option:hover { background:#f0f3f8; }
+    .filter-actions, .metric-panel { margin-top:10px; }
+    .metric-panel { max-width:400px; }
+    .table-wrap { overflow:auto; margin-top:10px; }
+    table { width:100%; min-width:740px; table-layout:fixed; border-collapse:collapse; white-space:nowrap; }
+    col.year, col.season, col.price { width:9%; }
+    col.channel { width:20%; }
+    col.period { width:13%; }
+    col.department { width:10%; }
+    col.examples { width:12%; }
+    col.settlement { width:18%; }
+    th, td { padding:7px 12px; border-bottom:1px solid #e5e9f0; text-align:center; }
+    th { background:#f0f3f8; }
+    th a { color:inherit; text-decoration:none; }
+    th a:hover { text-decoration:underline; }
+    .channel-name { text-align:left; }
+    td { overflow:hidden; text-overflow:ellipsis; }
+    tbody tr:hover { background:#f5f7fb; }
+    .numeric, .pagination { font-variant-numeric:tabular-nums; }
+    .numeric { text-align:right; }
+    .pagination { justify-content:flex-end; margin-top:10px; }
+    .muted { color:var(--muted); }
+    .empty { margin:14px 0 2px; }
+    @media (max-width:640px) {
+      .metric-panel { max-width:none; }
+      .upload-form { align-items:flex-start; }
+      th, td { padding:7px 8px; }
+    }
+  </style>
+</head>
+<body>
+<main class="page">
+  <header>
+    <h1>渠道成本</h1>
+    <div class="actions">
+      <a class="btn" href="{{ url_for('index') }}">返回看板</a>
+      <button class="btn" type="button" id="show-upload" aria-controls="upload-form" aria-expanded="{{ 'true' if upload_error or error else 'false' }}">上传并更新</button>
+    </div>
+  </header>
+  <form class="upload-form" id="upload-form" method="post" action="{{ url_for('channel_cost', **query) }}" enctype="multipart/form-data"{% if not upload_error and not error %} hidden{% endif %}>
+    <label for="workbook">渠道成本 Excel</label>
+    <input type="file" id="workbook" name="workbook" accept=".xlsx" required>
+    <button class="btn primary" type="submit">确认更新</button>
+    <span role="status" id="upload-progress"></span>
+  </form>
+  {% if upload_error %}<p class="status error" role="alert">更新失败。{{ upload_error }}</p>{% endif %}
+  {% if updated_total is defined and updated_total is not none %}<p class="status" role="status">更新成功，已载入 {{ '{:,}'.format(updated_total) }} 条明细。</p>{% endif %}
+  {% if error %}
+    <p class="status error" role="alert">{{ error }}</p>
+  {% else %}
+    <form class="card" action="{{ url_for('channel_cost') }}" method="get" aria-label="筛选渠道成本">
+      <input type="hidden" name="metrics_set" value="1">
+      {% for key in metrics %}<input type="hidden" name="metric" value="{{ key }}">{% endfor %}
+      <input type="hidden" name="sort" value="{{ sort }}">
+      <input type="hidden" name="direction" value="{{ direction }}">
+      <div class="filters">
+        {% for key, label in filters.items() %}
+          {% set values = selected.get(key, []) %}
+          <details class="filter">
+            <summary class="btn" title="{{ values | join('、') }}">
+              <span class="selection"><span class="filter-name">{{ label }}</span><span data-selection>{{ values | join('、') if values else '全部' }}</span></span>
+            </summary>
+            <div class="choices">
+              {% if options[key] | length > 8 %}<input class="search" type="search" aria-label="搜索{{ label }}" placeholder="搜索{{ label }}" data-search>{% endif %}
+              <div class="actions">
+                <button class="btn" type="button" data-select-all>全选</button>
+                <button class="btn" type="button" data-clear>清空</button>
+              </div>
+              <div class="option-list">
+                {% for option in options[key] %}
+                  <label class="option"><input type="checkbox" name="{{ key }}" value="{{ option }}"{% if option in values %} checked{% endif %}><span>{{ option }}</span></label>
+                {% endfor %}
+              </div>
+            </div>
+          </details>
+        {% endfor %}
+      </div>
+      <div class="actions filter-actions">
+        <button class="btn primary" type="submit">应用筛选</button>
+        <a class="btn" href="{{ url_for('channel_cost', metrics_set=1, metric=metrics | list, sort=sort, direction=direction) }}">重置筛选</a>
+      </div>
+    </form>
+
+    <section class="card" aria-label="渠道成本明细">
+      <div class="toolbar">
+        <span class="muted">共 {{ '{:,}'.format(total) }} 条明细</span>
+        <div class="actions">
+          <button class="btn" type="button" id="show-metrics" aria-controls="metric-panel" aria-expanded="false">选择指标（{{ metrics | length }}）</button>
+          {% if rows %}<a class="btn" id="export" href="{{ url_for('channel_cost', export=1, **query) }}">导出 Excel</a>{% endif %}
+        </div>
+      </div>
+      <form class="choices metric-panel" id="metric-panel" action="{{ url_for('channel_cost') }}" method="get" aria-label="选择指标" hidden>
+        <input type="hidden" name="metrics_set" value="1">
+        <input type="hidden" name="sort" value="{{ sort }}">
+        <input type="hidden" name="direction" value="{{ direction }}">
+        {% for key, values in selected.items() %}
+          {% for value in values %}<input type="hidden" name="{{ key }}" value="{{ value }}">{% endfor %}
+        {% endfor %}
+        <input class="search" type="search" aria-label="搜索指标" placeholder="搜索指标" data-search>
+        <div class="option-list">
+          {% for key, label in available_metrics.items() %}
+            <label class="option"><input type="checkbox" name="metric" value="{{ key }}"{% if key in metrics %} checked{% endif %}><span>{{ label }}</span></label>
+          {% endfor %}
+        </div>
+        <div class="actions">
+          <button class="btn primary" type="submit">确定</button>
+          <button class="btn" type="button" id="cancel-metrics">取消</button>
+        </div>
+      </form>
+
+      {% if rows %}
+        <div class="table-wrap" tabindex="0" role="region" aria-label="渠道成本数据表">
+          <table>
+            <colgroup>
+              {% for key in fields %}<col class="{{ key }}">{% endfor %}
+            </colgroup>
+            <thead>
+              <tr>
+                {% for key, label in fields.items() %}
+                  {% set next_direction = 'asc' if key == sort and direction == 'desc' else 'desc' %}
+                  <th scope="col"{% if key == 'channel' %} class="channel-name"{% elif key in metrics %} class="numeric"{% endif %}{% if key == sort %} aria-sort="{{ 'ascending' if direction == 'asc' else 'descending' }}"{% endif %}>
+                    <a href="{{ url_for('channel_cost', **dict(query, sort=key, direction=next_direction)) }}">{{ label }}{% if sort == key %} <span aria-hidden="true">{{ '↑' if direction == 'asc' else '↓' }}</span>{% endif %}</a>
+                  </th>
+                {% endfor %}
+              </tr>
+            </thead>
+            <tbody>
+              {% for row in rows %}
+                <tr>
+                  {% for key in filters %}
+                    <td{% if key == 'channel' %} class="channel-name"{% endif %} title="{{ row[key] }}">{{ row[key] }}</td>
+                  {% endfor %}
+                  {% for key in metrics %}<td class="numeric">{{ '{:,.0f}'.format(row[key]) }}</td>{% endfor %}
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+        {% if page_count > 1 %}
+          <nav class="pagination" aria-label="明细分页">
+            {% if page > 1 %}<a class="btn" href="{{ url_for('channel_cost', page=page-1, **query) }}">上一页</a>{% endif %}
+            <span>{{ page }} / {{ page_count }} 页</span>
+            {% if page < page_count %}<a class="btn" href="{{ url_for('channel_cost', page=page+1, **query) }}">下一页</a>{% endif %}
+          </nav>
+        {% endif %}
+      {% else %}
+        <p class="muted empty">当前筛选条件下没有匹配的记录。</p>
+      {% endif %}
+    </section>
+  {% endif %}
+</main>
+<script>
+  function togglePanel(button, panel) {
+    panel.hidden = !panel.hidden;
+    button.setAttribute('aria-expanded', String(!panel.hidden));
+  }
+
+  const uploadButton = document.querySelector('#show-upload');
+  const uploadForm = document.querySelector('#upload-form');
+  uploadButton.addEventListener('click', () => {
+    togglePanel(uploadButton, uploadForm);
+    if (!uploadForm.hidden) uploadForm.elements.workbook.focus();
+  });
+  uploadForm.addEventListener('submit', (event) => {
+    const submit = uploadForm.querySelector('button[type=submit]');
+    if (submit.disabled) {
+      event.preventDefault();
+      return;
+    }
+    submit.disabled = true;
+    document.querySelector('#upload-progress').textContent = '正在读取并校验 Excel…';
+  });
+  window.addEventListener('pageshow', () => {
+    uploadForm.querySelector('button[type=submit]').disabled = false;
+    document.querySelector('#upload-progress').textContent = '';
+  });
+
+  const filters = Array.from(document.querySelectorAll('details.filter'));
+  for (const filter of filters) {
+    const selection = filter.querySelector('[data-selection]');
+    const checkboxes = Array.from(filter.querySelectorAll('input[type=checkbox]'));
+    const updateSelection = () => {
+      const values = checkboxes.filter((box) => box.checked).map((box) => box.value);
+      selection.textContent = values.join('、') || '全部';
+      filter.querySelector('summary').title = values.join('、');
+    };
+    filter.addEventListener('change', updateSelection);
+    filter.addEventListener('toggle', () => {
+      if (filter.open) filters.filter((other) => other !== filter).forEach((other) => { other.open = false; });
+    });
+    filter.querySelector('[data-select-all]').addEventListener('click', () => {
+      checkboxes.filter((box) => !box.closest('label').hidden).forEach((box) => { box.checked = true; });
+      updateSelection();
+    });
+    filter.querySelector('[data-clear]').addEventListener('click', () => {
+      checkboxes.forEach((box) => { box.checked = false; });
+      updateSelection();
+    });
+    filter.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape') {
+        filter.open = false;
+        filter.querySelector('summary').focus();
+      }
+    });
+  }
+  document.addEventListener('click', (event) => {
+    filters.filter((filter) => !filter.contains(event.target)).forEach((filter) => { filter.open = false; });
+  });
+
+  for (const search of document.querySelectorAll('[data-search]')) {
+    search.addEventListener('input', () => {
+      const container = search.closest('.choices');
+      const options = Array.from(container.querySelectorAll('.option'));
+      const term = search.value.trim().toLocaleLowerCase();
+      for (const option of options) option.hidden = !option.textContent.toLocaleLowerCase().includes(term);
+      const selectAll = container.querySelector('[data-select-all]');
+      if (selectAll) {
+        selectAll.disabled = options.every((option) => option.hidden);
+        selectAll.textContent = term ? '全选搜索结果' : '全选';
+      }
+    });
+  }
+  const metricButton = document.querySelector('#show-metrics');
+  const metricPanel = document.querySelector('#metric-panel');
+  if (metricPanel) {
+    const search = metricPanel.querySelector('[data-search]');
+    function toggleMetrics() {
+      metricPanel.reset();
+      search.dispatchEvent(new Event('input'));
+      togglePanel(metricButton, metricPanel);
+      if (!metricPanel.hidden) search.focus();
+      else metricButton.focus();
+    }
+    metricButton.addEventListener('click', toggleMetrics);
+    document.querySelector('#cancel-metrics').addEventListener('click', toggleMetrics);
+    metricPanel.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape') toggleMetrics();
+    });
+  }
+  const exportLink = document.querySelector('#export');
+  if (exportLink) exportLink.addEventListener('click', () => {
+    const now = new Date();
+    const stamp = [now.getFullYear(), now.getMonth() + 1, now.getDate(), now.getHours(), now.getMinutes()]
+      .map((part) => String(part).padStart(2, '0')).join('');
+    const url = new URL(exportLink.href);
+    url.searchParams.set('stamp', stamp);
+    exportLink.href = url.href;
+  });
+</script>
+</body>
+</html>
