@@ -6,7 +6,7 @@ import re
 from collections import defaultdict
 from typing import Any
 
-from pipeline import aggregate_mubiao, labor_cost, load_labor_cost_rules, normalize_date
+from pipeline import aggregate_mubiao, cost_standard, labor_cost, load_labor_cost_rules, normalize_date
 from config import settings as S
 
 
@@ -73,6 +73,7 @@ def build_period_rows(tongshi, zhuanhua, mubiao, ranges, departments, periods, m
     traffic, workforce = select_period_data(tongshi, zhuanhua, ranges, departments, periods, modes)
     targets = aggregate_mubiao(mubiao)
     rules = load_labor_cost_rules() if rules is None else rules
+    standard_rules = load_labor_cost_rules(standard=True) if traffic else []
     work_by_key = {}
     for item in workforce:
         key = (normalize_date(item.get("日期")), str(item.get("流转模式") or "").strip())
@@ -99,7 +100,8 @@ def build_period_rows(tongshi, zhuanhua, mubiao, ranges, departments, periods, m
         line = round(S.LINE_COST_UNIT * minutes / examples, S.COST_DECIMALS) if examples else None
         rows.append({"日期": day, "流转模式": mode, "学部": department, "流量期次": period,
                      "人效": efficiency, "人效目标": targets.get((day, mode)),
-                     "线路成本": line, "单例子结算成本": round(labor + line, S.COST_DECIMALS) if labor is not None and line is not None else None,
+                     "线路成本": line, "成本标": cost_standard(mode, day, standard_rules),
+                     "单例子结算成本": round(labor + line, S.COST_DECIMALS) if labor is not None and line is not None else None,
                      "接通转化率": examples / ai if ai else None, "单量": examples,
                      "出勤": attendance if source else None, "人效单量": volume if source else None, "AI接通数": ai})
     rows.sort(key=lambda row: (row["日期"], row["流转模式"], row["学部"]), reverse=True)

@@ -1,9 +1,13 @@
+import io
 import unittest
 import subprocess
 import tempfile
 from pathlib import Path
 from unittest.mock import patch
 
+import openpyxl
+
+import pipeline
 from config import settings as S
 from app import (
     _announcements,
@@ -20,6 +24,44 @@ from app import (
 
 
 class TestAppAggregates(unittest.TestCase):
+    def test_cost_standard_rules_update_dashboard_and_export(self):
+        with tempfile.TemporaryDirectory() as directory, patch.object(S, "DB_PATH", Path(directory) / "test.db"), patch.object(
+            S, "SEED_DB_PATH", Path(directory) / "no-seed.db"
+        ), patch("app._recalculate_fixed_data") as recalculate:
+            pipeline.upsert_rows([
+                ("2026-10-31", "大神", "小学", 8, None, 1, 35, .1, 10, 5, 40, 100),
+                ("2026-11-01", "大神", "小学", 8, None, 1, 35, .1, 30, 5, 40, 300),
+            ])
+            client = app.test_client()
+            form = {"mode": "大神", "cost_standard": "24", "month": "2026-10"}
+            url = "/admin/cost-standard/rules"
+            self.assertIn("成本标配置", client.get("/admin").get_data(as_text=True))
+
+            response = client.post(url, data=form, follow_redirects=True)
+            self.assertIn("成本标规则已保存", response.get_data(as_text=True))
+            response = client.post(url, data=form, follow_redirects=True)
+            self.assertIn("已有规则", response.get_data(as_text=True))
+
+            november, october = pipeline.fetch_filtered(view="all")
+            self.assertIsNone(november["成本标"])
+            self.assertEqual(24, october["成本标"])
+            self.assertEqual(35, october["单例子结算成本"])
+            self.assertEqual("-", _table_aggregate([november, october])["cost_standard"])
+
+            rule = pipeline.load_labor_cost_rules(standard=True)[0]
+            client.post(url, data={**form, "rule_id": rule["id"], "cost_standard": "0"})
+            client.post(url, data={**form, "month": "2026-11", "cost_standard": "20"})
+            self.assertEqual("15.0", _table_aggregate(pipeline.fetch_filtered(view="all"))["cost_standard"])
+            html = client.get("/").get_data(as_text=True)
+            self.assertRegex(html, r"<th>线路成本</th>\s*<th>成本标</th>")
+            workbook = openpyxl.load_workbook(io.BytesIO(client.get("/download").data))
+            self.assertEqual(("线路成本", "成本标"), tuple(cell.value for cell in workbook.active[1][6:8]))
+            self.assertEqual(20, workbook.active.cell(2, 8).value)
+
+            client.post(url + "/delete", data={"rule_id": rule["id"]})
+            self.assertIsNone(pipeline.fetch_filtered(view="all")[1]["成本标"])
+            recalculate.assert_not_called()
+
     def test_announcement_crud_and_readonly_view(self):
         with tempfile.TemporaryDirectory() as temp_dir, patch.object(S, "DB_PATH", Path(temp_dir) / "dashboard.db"), patch.object(
             S, "SEED_DB_PATH", Path(temp_dir) / "no-seed.db"
@@ -134,7 +176,7 @@ class TestAppAggregates(unittest.TestCase):
 
     def test_table_aggregate_handles_empty_rows(self):
         self.assertEqual(
-            {"efficiency": "-", "target": "-", "case_cost": "-", "line_cost": "-", "rate": "-", "total_examples": "-"},
+            {"efficiency": "-", "target": "-", "case_cost": "-", "line_cost": "-", "cost_standard": "-", "rate": "-", "total_examples": "-"},
             _table_aggregate([]),
         )
 

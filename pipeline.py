@@ -114,30 +114,36 @@ def aggregate_mubiao(mubiao_rows: list[dict[str, Any]] | None) -> dict[tuple[str
     return targets
 
 
-def load_labor_cost_rules() -> list[dict[str, Any]]:
-    """Return configured labor-cost rules, newest effective date first."""
+def _cost_rule_fields(standard: bool) -> tuple[str, str]:
+    return ("cost_standard_rule", "成本标") if standard else ("labor_cost_rule", "人力成本")
+
+
+def load_labor_cost_rules(*, standard: bool = False) -> list[dict[str, Any]]:
+    """Return configured cost rules, newest effective date first."""
+    table, field = _cost_rule_fields(standard)
     init_db()
     conn = sqlite3.connect(S.DB_PATH)
     conn.row_factory = sqlite3.Row
     rows = [dict(row) for row in conn.execute(
-        "SELECT id, 流转模式, 人力成本, 生效日期 FROM labor_cost_rule ORDER BY 生效日期 DESC, 流转模式"
+        f"SELECT id, 流转模式, {field}, 生效日期 FROM {table} ORDER BY 生效日期 DESC, 流转模式"
     ).fetchall()]
     conn.close()
     return rows
 
 
-def save_labor_cost_rule(mode: str, cost: float, effective_date: str, rule_id: int | None = None) -> None:
+def save_labor_cost_rule(mode: str, cost: float, effective_date: str, rule_id: int | None = None, *, standard: bool = False) -> None:
+    table, field = _cost_rule_fields(standard)
     init_db()
     conn = sqlite3.connect(S.DB_PATH)
     try:
         if rule_id is None:
             conn.execute(
-                "INSERT INTO labor_cost_rule(流转模式, 人力成本, 生效日期) VALUES(?,?,?)",
+                f"INSERT INTO {table}(流转模式, {field}, 生效日期) VALUES(?,?,?)",
                 (mode, cost, effective_date),
             )
         else:
             conn.execute(
-                "UPDATE labor_cost_rule SET 流转模式=?, 人力成本=?, 生效日期=? WHERE id=?",
+                f"UPDATE {table} SET 流转模式=?, {field}=?, 生效日期=? WHERE id=?",
                 (mode, cost, effective_date, rule_id),
             )
         conn.commit()
@@ -145,14 +151,29 @@ def save_labor_cost_rule(mode: str, cost: float, effective_date: str, rule_id: i
         conn.close()
 
 
-def delete_labor_cost_rule(rule_id: int) -> None:
+def delete_labor_cost_rule(rule_id: int, *, standard: bool = False) -> None:
+    table, _ = _cost_rule_fields(standard)
     init_db()
     conn = sqlite3.connect(S.DB_PATH)
     try:
-        conn.execute("DELETE FROM labor_cost_rule WHERE id=?", (rule_id,))
+        conn.execute(f"DELETE FROM {table} WHERE id=?", (rule_id,))
         conn.commit()
     finally:
         conn.close()
+
+
+def _configured_cost(mode: str, day: str | None, rules: list[dict[str, Any]], field: str) -> float | None:
+    matching = [
+        row for row in rules
+        if row["流转模式"] == mode
+        and (not day or row["生效日期"] <= day)
+        and (mode != "大神" or not day or row["生效日期"][:7] == day[:7])
+    ]
+    return float(max(matching, key=lambda row: row["生效日期"])[field]) if matching else None
+
+
+def cost_standard(mode: str, day: str, rules: list[dict[str, Any]]) -> float | None:
+    return _configured_cost(mode, day, rules, "成本标")
 
 
 def labor_cost(mode: str, efficiency: float, day: str | None = None, rules: list[dict[str, Any]] | None = None) -> float | None:
@@ -160,13 +181,7 @@ def labor_cost(mode: str, efficiency: float, day: str | None = None, rules: list
         return 0.0
     if rules is None:
         rules = load_labor_cost_rules()
-    matching = [
-        row for row in rules
-        if row["流转模式"] == mode
-        and (not day or row["生效日期"] <= day)
-        and (mode != "大神" or not day or row["生效日期"][:7] == day[:7])
-    ]
-    configured = float(max(matching, key=lambda row: row["生效日期"])["人力成本"]) if matching else None
+    configured = _configured_cost(mode, day, rules, "人力成本")
     if mode == "大神":
         if not efficiency:
             return None
@@ -278,6 +293,14 @@ def init_db() -> None:
             UNIQUE(流转模式, 生效日期))"""
     )
     conn.execute(
+        """CREATE TABLE IF NOT EXISTS cost_standard_rule(
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            流转模式 TEXT NOT NULL,
+            成本标 REAL NOT NULL,
+            生效日期 TEXT NOT NULL,
+            UNIQUE(流转模式, 生效日期))"""
+    )
+    conn.execute(
         """CREATE TABLE IF NOT EXISTS announcement(
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             record TEXT NOT NULL,
@@ -365,6 +388,10 @@ def fetch_filtered(
     )
     rows = [dict(row) for row in conn.execute(sql, params).fetchall()]
     conn.close()
+    if rows:
+        rules = load_labor_cost_rules(standard=True)
+        for row in rows:
+            row["成本标"] = cost_standard(row["流转模式"], row["日期"], rules)
     return rows
 
 
@@ -530,8 +557,10 @@ def generate_result_xlsx(rows: list[dict[str, Any] | tuple[Any, ...]]) -> io.Byt
         if isinstance(row, dict):
             ws.append([_export_value(key, row.get(key)) for key in headers])
         else:
-            ws.append([_export_value(key, value) for key, value in zip(S.RESULT_HEADERS, row)])
-    for col, width in zip("ABCDEFGHI", [14, 16, 10, 10, 10, 10, 14, 18, 14]):
+            legacy_headers = [key for key in S.RESULT_HEADERS if key != "成本标"]
+            values = dict(zip(legacy_headers, row))
+            ws.append([_export_value(key, values.get(key)) for key in headers])
+    for col, width in zip("ABCDEFGHIJ", [14, 16, 10, 10, 10, 10, 14, 10, 18, 14]):
         ws.column_dimensions[col].width = width
     ws.auto_filter.ref = f"A1:{openpyxl.utils.get_column_letter(len(headers))}{max(ws.max_row, 1)}"
     ws.freeze_panes = "A2"
@@ -544,7 +573,7 @@ def generate_result_xlsx(rows: list[dict[str, Any] | tuple[Any, ...]]) -> io.Byt
 def _export_value(key: str, value: Any) -> Any:
     if key == "单量" and value is not None:
         return int(round(float(value)))
-    if key in {"人效", "人效目标", "线路成本", "单例子结算成本"} and value is not None:
+    if key in {"人效", "人效目标", "线路成本", "成本标", "单例子结算成本"} and value is not None:
         return round(float(value), 1)
     return value
 

@@ -121,11 +121,16 @@ CLIENT_JS = r"""
   function aggregate(rows, workforce) {
     var totalExamples = rows.reduce(function (s, r) { return s + (Number(r['单量']) || 0); }, 0);
     if (totalExamples <= 0 && workforce == null) {
-      return { efficiency: '-', target: '-', case_cost: '-', line_cost: '-', rate: '-', total_examples: '-' };
+      return { efficiency: '-', target: '-', case_cost: '-', line_cost: '-', cost_standard: '-', rate: '-', total_examples: '-' };
     }
     var missingCost = rows.some(function (r) { return Number(r['单量']) > 0 && r['单例子结算成本'] == null; });
     var caseCost = totalExamples && !missingCost ? rows.reduce(function (s, r) { return s + (Number(r['单例子结算成本']) || 0) * (Number(r['单量']) || 0); }, 0) / totalExamples : null;
     var lineCost = totalExamples ? rows.reduce(function (s, r) { return s + (Number(r['线路成本']) || 0) * (Number(r['单量']) || 0); }, 0) / totalExamples : null;
+    var positiveRows = rows.filter(function (r) { return Number(r['单量']) > 0; });
+    var missingStandard = positiveRows.some(function (r) { return r['成本标'] == null; });
+    var costStandard = totalExamples > 0 && !missingStandard
+      ? positiveRows.reduce(function (s, r) { return s + Number(r['成本标']) * Number(r['单量']); }, 0) / totalExamples
+      : null;
     var ai = rows.reduce(function (s, r) { return s + (Number(r['AI接通数']) || 0); }, 0);
     var byDayMode = {};
     (workforce == null ? rows : workforce).forEach(function (r) {
@@ -148,6 +153,7 @@ CLIENT_JS = r"""
       target: target == null ? '-' : fmtNum(target, 1),
       case_cost: fmtCost(caseCost),
       line_cost: fmtCost(lineCost),
+      cost_standard: fmtCost(costStandard),
       rate: fmtRate(rate),
       total_examples: fmtInt(totalExamples)
     };
@@ -195,13 +201,14 @@ CLIENT_JS = r"""
           '<td class="num">' + fmtInt(r['单量']) + '</td>' +
           '<td class="num">' + fmtInt(r['出勤']) + '</td>' +
           '<td class="num">' + fmtCost(r['线路成本']) + '</td>' +
+          '<td class="num">' + fmtCost(r['成本标']) + '</td>' +
           '<td class="num">' + fmtCost(r['单例子结算成本']) + '</td>' +
           '<td class="num">' + fmtRate(r['接通转化率']) + '</td>' +
           '</tr>';
       }).join('');
       wrap.innerHTML = '<table><thead><tr>' +
         '<th>日期</th><th>流转模式</th><th>学部</th>' + (f.periods.length ? '<th>流量期次</th>' : '') + '<th>人效</th><th>人效目标</th><th>单量</th><th>出勤</th>' +
-        '<th>线路成本</th><th>单例子结算成本</th><th>接通转化率</th>' +
+        '<th>线路成本</th><th>成本标</th><th>单例子结算成本</th><th>接通转化率</th>' +
         '</tr></thead><tbody>' + body + '</tbody></table>';
     }
     var agg = aggregate(rows, workforce);
@@ -212,6 +219,7 @@ CLIENT_JS = r"""
         '<div class="summary-item"><span class="summary-label">人效目标</span><span class="summary-value">' + agg.target + '</span></div>' +
         '<div class="summary-item"><span class="summary-label">单量</span><span class="summary-value">' + agg.total_examples + '</span></div>' +
         '<div class="summary-item"><span class="summary-label">线路成本</span><span class="summary-value">' + agg.line_cost + '</span></div>' +
+        '<div class="summary-item"><span class="summary-label">成本标</span><span class="summary-value">' + agg.cost_standard + '</span></div>' +
         '<div class="summary-item"><span class="summary-label">单例子结算成本</span><span class="summary-value">' + agg.case_cost + '</span></div>' +
         '<div class="summary-item"><span class="summary-label">接通转化率</span><span class="summary-value">' + agg.rate + '</span></div>';
     }
@@ -228,12 +236,13 @@ CLIENT_JS = r"""
             '<td class="num">' + r.target + '</td>' +
             '<td class="num">' + r.total_examples + '</td>' +
             '<td class="num">' + r.line_cost + '</td>' +
+            '<td class="num">' + r.cost_standard + '</td>' +
             '<td class="num">' + r.case_cost + '</td>' +
             '<td class="num">' + r.rate + '</td>' +
             '</tr>';
         }).join('');
         dailyWrap.innerHTML = '<table class="aggregate-table"><thead><tr>' +
-          '<th>日期</th><th>人效</th><th>人效目标</th><th>单量</th><th>线路成本</th>' +
+          '<th>日期</th><th>人效</th><th>人效目标</th><th>单量</th><th>线路成本</th><th>成本标</th>' +
           '<th>单例子结算成本</th><th>接通转化率</th>' +
           '</tr></thead><tbody>' + dailyBody + '</tbody></table>';
       }

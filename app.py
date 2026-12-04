@@ -359,12 +359,17 @@ def _table_aggregate(rows: list[dict], workforce: list[dict] | None = None) -> d
             "target": "-",
             "case_cost": "-",
             "line_cost": "-",
+            "cost_standard": "-",
             "rate": "-",
             "total_examples": "-",
         }
     case_cost = (sum(float(row["单例子结算成本"]) * float(row.get("单量") or 0) for row in rows if row.get("单例子结算成本") is not None) / total_examples
                  if total_examples and all(row.get("单例子结算成本") is not None for row in rows if float(row.get("单量") or 0) > 0) else None)
     line_cost = (sum(float(row["线路成本"]) * float(row.get("单量") or 0) for row in rows if row.get("线路成本") is not None) / total_examples if total_examples else None)
+    positive_rows = [row for row in rows if float(row.get("单量") or 0) > 0]
+    standard = None
+    if total_examples > 0 and all(row.get("成本标") is not None for row in positive_rows):
+        standard = sum(float(row["成本标"]) * float(row["单量"]) for row in positive_rows) / total_examples
     ai_connected = sum(float(row.get("AI接通数") or 0) for row in rows)
     by_day_mode = {}
     for row in rows if workforce is None else workforce:
@@ -383,6 +388,7 @@ def _table_aggregate(rows: list[dict], workforce: list[dict] | None = None) -> d
         "target": _fmt_num(target_volume / target_attendance, 1) if target_attendance else "-",
         "case_cost": _fmt_cost(case_cost),
         "line_cost": _fmt_cost(line_cost),
+        "cost_standard": _fmt_cost(standard),
         "rate": _fmt_rate(total_examples / ai_connected) if ai_connected else "-",
         "total_examples": _fmt_int(total_examples),
     }
@@ -646,6 +652,7 @@ def index():
         item["单量_display"] = _fmt_int(row["单量"])
         item["出勤_display"] = _fmt_int(row.get("出勤"))
         item["线路成本_display"] = _fmt_cost(row["线路成本"])
+        item["成本标_display"] = _fmt_cost(row.get("成本标"))
         item["单例子结算成本_display"] = _fmt_cost(row["单例子结算成本"])
         item["接通转化率_display"] = _fmt_rate(row["接通转化率"])
         formatted_rows.append(item)
@@ -852,23 +859,29 @@ def admin():
     return render_template(
         "admin.html",
         rules=load_labor_cost_rules(),
+        standard_rules=load_labor_cost_rules(standard=True),
         modes=sorted(S.MODE_ORDER),
         dashen_default=f"{S.DSHEN_LABOR_NUMERATOR:g}",
         dashen_october_default=f"{S.DSHEN_OCTOBER_2026_LABOR_NUMERATOR:g}",
         status=request.args.get("status"),
+        status_section=request.args.get("section"),
     )
 
 
 @app.route("/admin/rules", methods=["POST"])
-def save_admin_rule():
+@app.route("/admin/cost-standard/rules", methods=["POST"], defaults={"standard": True}, endpoint="save_standard_rule")
+def save_admin_rule(standard=False):
+    field = "成本标" if standard else "人力成本"
+    anchor = "cost-standard" if standard else None
+
     mode = (request.form.get("mode") or "").strip()
     if mode == "大神池":
         mode = "大神"
     if mode not in S.MODE_ORDER:
-        return redirect(url_for("admin", status="保存失败，请从下拉框选择流转模式。"))
+        return redirect(url_for("admin", _anchor=anchor, section=anchor, status="保存失败，请从下拉框选择流转模式。"))
     effective_date = (request.form.get("effective_date") or "").strip()
     month = (request.form.get("month") or "").strip()
-    cost_text = (request.form.get("labor_cost") or "").strip()
+    cost_text = (request.form.get("cost_standard" if standard else "labor_cost") or "").strip()
     rule_id_text = (request.form.get("rule_id") or "").strip()
     try:
         cost = float(cost_text)
@@ -879,29 +892,39 @@ def save_admin_rule():
         if not math.isfinite(cost) or cost < 0 or (mode == "大神" and parsed_date.day != 1):
             raise ValueError
         effective_date = parsed_date.isoformat()
-        save_labor_cost_rule(mode, cost, effective_date, rule_id)
+        if standard:
+            save_labor_cost_rule(mode, cost, effective_date, rule_id, standard=True)
+        else:
+            save_labor_cost_rule(mode, cost, effective_date, rule_id)
     except sqlite3.IntegrityError:
-        return redirect(url_for("admin", status="该模式在所选日期或月份已有规则，请编辑已有规则。"))
+        return redirect(url_for("admin", _anchor=anchor, section=anchor, status="该模式在所选日期或月份已有规则，请编辑已有规则。"))
     except (TypeError, ValueError):
         status = (
-            "保存失败，请填写有效月份和不小于 0 的人力成本基数。"
-            if mode == "大神" else "保存失败，请填写流转模式、有效日期和不小于 0 的人力成本。"
+            f"保存失败，请填写有效月份和不小于 0 的{field}{'' if standard else '基数'}。"
+            if mode == "大神" else f"保存失败，请填写流转模式、有效日期和不小于 0 的{field}。"
         )
-        return redirect(url_for("admin", status=status))
+        return redirect(url_for("admin", _anchor=anchor, section=anchor, status=status))
+    if standard:
+        return redirect(url_for("admin", _anchor=anchor, section=anchor, status="成本标规则已保存。"))
     recalculated, detail = _recalculate_fixed_data()
     prefix = "已保存规则；" if recalculated else "规则已保存，但结果未重算；"
-    return redirect(url_for("admin", status=prefix + detail))
+    return redirect(url_for("admin", _anchor=anchor, section=anchor, status=prefix + detail))
 
 
 @app.route("/admin/rules/delete", methods=["POST"])
-def delete_admin_rule():
+@app.route("/admin/cost-standard/rules/delete", methods=["POST"], defaults={"standard": True}, endpoint="delete_standard_rule")
+def delete_admin_rule(standard=False):
+    anchor = "cost-standard" if standard else None
     try:
-        delete_labor_cost_rule(int(request.form.get("rule_id", "")))
+        rule_id = int(request.form.get("rule_id", ""))
+        delete_labor_cost_rule(rule_id, standard=standard)
     except (TypeError, ValueError):
-        return redirect(url_for("admin", status="删除失败：规则编号无效。"))
+        return redirect(url_for("admin", _anchor=anchor, section=anchor, status="删除失败：规则编号无效。"))
+    if standard:
+        return redirect(url_for("admin", _anchor=anchor, section=anchor, status="成本标规则已删除。"))
     recalculated, detail = _recalculate_fixed_data()
     prefix = "规则已删除。" if recalculated else "规则已删除，结果重算失败。"
-    return redirect(url_for("admin", status=prefix + detail))
+    return redirect(url_for("admin", _anchor=anchor, section=anchor, status=prefix + detail))
 
 
 @app.route("/upload", methods=["POST"])

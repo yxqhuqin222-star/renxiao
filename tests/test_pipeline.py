@@ -241,6 +241,7 @@ class TestPipeline(unittest.TestCase):
                     "人效目标": 4.56,
                     "单量": 12.34,
                     "线路成本": 1.23,
+                    "成本标": 1.56,
                     "单例子结算成本": 2.34,
                     "接通转化率": 0.01,
                 }
@@ -248,13 +249,14 @@ class TestPipeline(unittest.TestCase):
         )
         wb = openpyxl.load_workbook(buf, data_only=True)
         ws = wb.active
-        self.assertEqual(S.RESULT_HEADERS, [ws.cell(1, col).value for col in range(1, 10)])
-        self.assertEqual("A1:I2", ws.auto_filter.ref)
+        self.assertEqual(S.RESULT_HEADERS, [ws.cell(1, col).value for col in range(1, 11)])
+        self.assertEqual("A1:J2", ws.auto_filter.ref)
         self.assertEqual(4.1, ws.cell(2, 4).value)
         self.assertEqual(4.6, ws.cell(2, 5).value)
         self.assertEqual(12, ws.cell(2, 6).value)
         self.assertEqual(1.2, ws.cell(2, 7).value)
-        self.assertEqual(2.3, ws.cell(2, 8).value)
+        self.assertEqual(1.6, ws.cell(2, 8).value)
+        self.assertEqual(2.3, ws.cell(2, 9).value)
 
 
 if __name__ == "__main__":

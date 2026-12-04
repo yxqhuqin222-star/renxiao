@@ -1035,6 +1035,10 @@
               <span class="summary-value">{{ table_aggregate.line_cost }}</span>
             </div>
             <div class="summary-item">
+              <span class="summary-label">成本标</span>
+              <span class="summary-value">{{ table_aggregate.cost_standard }}</span>
+            </div>
+            <div class="summary-item">
               <span class="summary-label">单例子结算成本</span>
               <span class="summary-value">{{ table_aggregate.case_cost }}</span>
             </div>
@@ -1055,6 +1059,7 @@
                     <th>人效目标</th>
                     <th>单量</th>
                     <th>线路成本</th>
+                    <th>成本标</th>
                     <th>单例子结算成本</th>
                     <th>接通转化率</th>
                   </tr>
@@ -1067,6 +1072,7 @@
                       <td class="num">{{ row.target }}</td>
                       <td class="num">{{ row.total_examples }}</td>
                       <td class="num">{{ row.line_cost }}</td>
+                      <td class="num">{{ row.cost_standard }}</td>
                       <td class="num">{{ row.case_cost }}</td>
                       <td class="num">{{ row.rate }}</td>
                     </tr>
@@ -1095,6 +1101,7 @@
                   <th>单量</th>
                   <th>出勤</th>
                   <th>线路成本</th>
+                  <th>成本标</th>
                   <th>单例子结算成本</th>
                   <th>接通转化率</th>
                 </tr>
@@ -1111,6 +1118,7 @@
                     <td class="num">{{ row["单量_display"] }}</td>
                     <td class="num">{{ row["出勤_display"] }}</td>
                     <td class="num">{{ row["线路成本_display"] }}</td>
+                    <td class="num">{{ row["成本标_display"] }}</td>
                     <td class="num">{{ row["单例子结算成本_display"] }}</td>
                     <td class="num">{{ row["接通转化率_display"] }}</td>
                   </tr>
