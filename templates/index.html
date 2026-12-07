@@ -620,6 +620,7 @@
         {% if not readonly %}
         <a class="btn btn-secondary" href="{{ url_for('channel_cost') }}">渠道成本</a>
         <a class="btn btn-secondary" href="{{ url_for('admin') }}">管理人力成本</a>
+        <a class="btn btn-secondary" href="{{ url_for('weekly_report') }}">周报更新</a>
         <form action="{{ url_for('upload') }}" method="post">
           <button class="btn btn-primary" type="submit">上传并更新</button>
         </form>

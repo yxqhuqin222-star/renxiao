@@ -13,6 +13,10 @@ import openpyxl
 
 from config import settings as S
 
+def connection_rate(examples, connected):
+    return examples / connected if connected else None
+
+
 DATE_INPUT_FORMATS = ("%Y-%m-%d", "%Y%m%d", "%Y/%m/%d")
 
 
@@ -92,8 +96,7 @@ def aggregate_tongshi(tongshi_rows: list[dict[str, Any]]) -> dict[tuple[str, str
     for bucket in agg.values():
         examples = float(bucket.get("ex") or 0.0)
         ai_connected = float(bucket.get("ai") or 0.0)
-        if ai_connected:
-            bucket["rate"] = examples / ai_connected
+        bucket["rate"] = connection_rate(examples, ai_connected)
     return agg
 
 

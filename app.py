@@ -16,11 +16,12 @@ from pathlib import Path
 from urllib.parse import urlparse, urlencode
 from zoneinfo import ZoneInfo
 
-from flask import Flask, abort, redirect, render_template, request, send_file, send_from_directory, url_for
+from flask import Flask, Response, abort, redirect, render_template, request, send_file, send_from_directory, url_for
 from openpyxl import Workbook
 from werkzeug.exceptions import RequestEntityTooLarge
 
 import channel_cost as channel_data
+import weekly_report as weekly_data
 from config import settings as S
 from period_data import build_period_rows, period_ranges
 from pipeline import (
@@ -805,6 +806,36 @@ def channel_cost():
         page_count=page_count,
         query=query,
     ), status
+
+
+@app.get("/weekly-report")
+def weekly_report():
+    return render_template("weekly_report.html", modes=weekly_data.MODES)
+
+
+@app.get("/weekly-report/<mode>.png")
+def weekly_report_png(mode):
+    if mode not in weekly_data.MODES:
+        abort(404)
+    try:
+        tongshi, zhuanhua = weekly_data.load_sources()
+        today = datetime.now(ZoneInfo("Asia/Shanghai")).date()
+        report = weekly_data.build_report(tongshi, zhuanhua, mode, today)
+        output = weekly_data.render_png(mode, report)
+    except weekly_data.SourceError as exc:
+        return Response(str(exc), status=503, mimetype="text/plain")
+    except (OSError, sqlite3.Error):
+        app.logger.exception("Failed to render weekly report")
+        return Response("无法生成周报图片，请检查本地服务。", status=503, mimetype="text/plain")
+
+    response = send_file(
+        output,
+        mimetype="image/png",
+        as_attachment=request.args.get("download") == "1",
+        download_name=f"{mode}周报.png",
+    )
+    response.headers["Cache-Control"] = "private, no-store"
+    return response
 
 
 @app.route("/announcements/save", methods=["POST"])

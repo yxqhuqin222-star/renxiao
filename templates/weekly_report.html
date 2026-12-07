@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>周报更新｜人效、成本监控</title>
+  <style>
+    :root {
+      --bg: #f5f7fb;
+      --ink: #17202e;
+      --line: #d7dde8;
+      --primary: #315cf6;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--ink);
+      font: 14px/1.5 "PingFang SC", -apple-system, BlinkMacSystemFont, "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+    }
+    main { max-width: 1240px; margin: auto; padding: 20px clamp(12px, 3vw, 32px) 40px; }
+    header, .report-bar { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+    h1 { margin: 0; font-size: 24px; }
+    h2 { margin: 0; font-size: 18px; }
+    .report { background: white; border: 1px solid var(--line); border-radius: 10px; padding: 12px; margin-top: 16px; }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      min-height: 36px;
+      padding: 6px 12px;
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      background: white;
+      color: var(--ink);
+      text-decoration: none;
+    }
+    .btn:hover { background: #f0f3f8; }
+    .btn.primary { color: white; background: var(--primary); border-color: var(--primary); }
+    .btn.primary:hover { background: #2448cf; }
+    :focus-visible { outline: 2px solid var(--primary); outline-offset: 3px; }
+    .preview { margin-top: 12px; overflow-x: auto; }
+    .preview img { display: block; width: 100%; min-width: 620px; border-radius: 6px; }
+    .error { margin: 12px 0 0; padding: 9px 12px; background: #fef1f0; border-radius: 6px; color: #9d2219; }
+    [hidden] { display: none; }
+    @media (pointer: coarse) { .btn { min-height: 44px; } }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <h1>周报更新</h1>
+      <a class="btn" href="{{ url_for('index') }}">返回看板</a>
+    </header>
+    {% for mode in modes %}
+      <section class="report" aria-labelledby="report-{{ loop.index }}">
+        <div class="report-bar">
+          <h2 id="report-{{ loop.index }}">{{ mode }}</h2>
+          <a class="btn primary" href="{{ url_for('weekly_report_png', mode=mode, download=1) }}" aria-label="下载{{ mode }}周报 PNG">下载 PNG</a>
+        </div>
+        <div class="preview" tabindex="0" role="region" aria-label="{{ mode }}周报图片预览">
+          <img src="{{ url_for('weekly_report_png', mode=mode) }}" alt="{{ mode }}周报，含小学、初中、高中的周二至周日指标及小计">
+        </div>
+        <p class="error" role="status" hidden></p>
+      </section>
+    {% endfor %}
+  </main>
+  <script>
+    for (const preview of document.querySelectorAll('.preview img')) {
+      const showError = async () => {
+        const panel = preview.closest('.report');
+        const status = panel.querySelector('.error');
+        if (!status.hidden) return;
+        panel.querySelector('.preview').hidden = true;
+        panel.querySelector('.primary').hidden = true;
+        status.textContent = '无法加载周报图片，请刷新页面重试。';
+        status.hidden = false;
+        try {
+          const response = await fetch(preview.src, { cache: 'no-store' });
+          if (!response.ok && response.headers.get('Content-Type')?.startsWith('text/plain')) {
+            status.textContent = await response.text();
+          }
+        } catch {
+          // Keep the visible error when the service cannot be reached.
+        }
+      };
+      preview.addEventListener('error', showError);
+      if (preview.complete && !preview.naturalWidth) showError();
+    }
+  </script>
+</body>
+</html>
