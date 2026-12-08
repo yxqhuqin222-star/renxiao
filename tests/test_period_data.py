@@ -68,7 +68,7 @@ class TestPeriodData(unittest.TestCase):
             html = response.get_data(as_text=True)
             self.assertIn("所选期次完整日期", html)
             self.assertIn("2026-11-02", html)
-            self.assertIn("<th>出勤</th>", html)
+            self.assertIn('data-result-metric="出勤">出勤</th>', html)
             self.assertIn(">5<", html)
             self.assertIn(">3.3<", html)
             download = client.get("/download", query_string={"table_period": "寒1期", "table_xuebu": "高中"})

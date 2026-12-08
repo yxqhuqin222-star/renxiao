@@ -41,7 +41,7 @@
       margin: 0;
       background: var(--bg);
       color: var(--ink);
-      font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", "Helvetica Neue", Arial, sans-serif;
+      font-family: "PingFang SC", -apple-system, BlinkMacSystemFont, "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
       font-size: 14px;
       line-height: 1.55;
       -webkit-font-smoothing: antialiased;
@@ -51,7 +51,7 @@
     button, input, select { font: inherit; }
     .page { max-width: 1240px; margin: 0 auto; padding: 36px 24px 64px; }
     .skip-link {
-      position: absolute;
+      position: fixed;
       inset-block-start: 8px;
       inset-inline-start: 8px;
       transform: translateY(-140%);
@@ -67,30 +67,57 @@
       align-items: center;
       justify-content: space-between;
       gap: 20px;
-      margin-bottom: 22px;
+      padding: 22px 24px;
+      margin-bottom: 16px;
+      border: 1px solid var(--line);
+      border-radius: var(--radius-lg);
+      background: var(--surface);
     }
-    .topbar-main { min-width: 0; }
+    .topbar-main { min-width: 0; display: grid; justify-items: start; gap: 8px; }
     .topbar-actions {
       display: flex;
       align-items: center;
-      gap: 14px;
-      flex: none;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+      gap: 8px;
     }
     h1 { margin: 0; font-size: 28px; line-height: 1.15; letter-spacing: 0; }
     .subtitle { margin: 8px 0 0; color: var(--ink-muted); font-size: 14px; }
     .latest-badge {
       display: inline-flex;
-      min-height: 36px;
       align-items: center;
-      gap: 6px;
-      padding: 0 14px;
-      border-radius: 999px;
-      background: var(--primary-soft);
-      color: var(--primary);
-      font-weight: 700;
+      gap: 8px;
+      color: var(--ink-muted);
+      font-size: 13px;
       font-variant-numeric: tabular-nums;
       white-space: nowrap;
     }
+    .latest-badge strong { color: var(--ink); font-weight: 680; }
+    .section-nav {
+      position: sticky;
+      top: 8px;
+      z-index: 7;
+      display: flex;
+      gap: 4px;
+      margin-bottom: 16px;
+      padding: 5px;
+      border: 1px solid var(--line);
+      border-radius: var(--radius-md);
+      background: var(--surface);
+      box-shadow: 0 3px 12px rgba(15, 23, 42, .06);
+    }
+    .section-nav a {
+      display: grid;
+      min-height: 38px;
+      padding: 0 14px;
+      place-items: center;
+      border-radius: 6px;
+      color: var(--ink-muted);
+      font-weight: 680;
+      text-align: center;
+      text-decoration: none;
+    }
+    .section-nav a:hover, .section-nav a[aria-current] { background: var(--primary-soft); color: var(--primary); }
     .card {
       min-width: 0;
       background: var(--surface);
@@ -98,7 +125,7 @@
       box-shadow: var(--shadow);
       padding: 20px 22px;
     }
-    #cost-trend-card, #rate-trend-card, #results { scroll-margin-top: 18px; }
+    #cost-trend-card, #rate-trend-card, #filter-card, #results { scroll-margin-top: 72px; }
     .eyebrow {
       margin: 0 0 10px;
       color: var(--ink-soft);
@@ -115,7 +142,7 @@
       gap: 16px;
       margin-bottom: 16px;
     }
-    .section-title { margin: 0; font-size: 15px; font-weight: 760; }
+    .section-title { margin: 0; font-size: 17px; font-weight: 740; }
     .hint { color: var(--ink-soft); font-size: 12.5px; }
     .status {
       margin-bottom: 16px;
@@ -157,7 +184,7 @@
       background-repeat: no-repeat;
       background-position: right 12px center;
     }
-    select:focus-visible, button:focus-visible, a:focus-visible {
+    input:focus-visible, select:focus-visible, button:focus-visible, a:focus-visible, [tabindex="0"]:focus-visible {
       outline: 2px solid var(--primary);
       outline-offset: 2px;
     }
@@ -465,6 +492,42 @@
     }
     .result-count { color: var(--ink-muted); font-variant-numeric: tabular-nums; }
     .result-count b { color: var(--ink); font-size: 16px; }
+    .period-note { margin: 0 0 12px; color: var(--ink-muted); font-size: 13px; }
+    .applied-filters {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin: 0 0 12px;
+      padding: 0;
+      list-style: none;
+    }
+    .applied-filters li {
+      padding: 3px 9px;
+      border-radius: 6px;
+      background: var(--surface-soft);
+      color: var(--ink-muted);
+      font-size: 12px;
+      overflow-wrap: anywhere;
+    }
+    .metric-dialog {
+      width: min(420px, calc(100% - 24px));
+      max-height: calc(100% - 24px);
+      padding: 20px;
+      border: 1px solid var(--line);
+      border-radius: var(--radius-lg);
+      background: var(--surface);
+      color: var(--ink);
+      box-shadow: var(--shadow);
+    }
+    .metric-dialog::backdrop { background: rgba(15, 23, 42, .36); }
+    .metric-form { display: grid; gap: 14px; }
+    .metric-search { padding: 0 10px; }
+    .metric-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; }
+    .metric-options .mode-option { min-height: 40px; white-space: normal; }
+    .metric-options .mode-option:has(input:checked) { background: var(--primary-soft); }
+    .metric-options input { flex: none; }
+    .metric-empty { margin: 0; color: var(--ink-muted); }
+    #results [data-result-metric][hidden], #metric-dialog [hidden], #show-result-metrics[hidden] { display: none; }
     .aggregate-panel { margin-bottom: 16px; }
     .aggregate-panel[hidden] { display: none; }
     .aggregate-table-wrap {
@@ -475,24 +538,24 @@
       background: var(--surface-soft);
     }
     .aggregate-table {
-      min-width: 780px;
       background: var(--surface-soft);
     }
     .result-summary {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
-      gap: 12px;
-      padding: 14px;
-      border: 1px solid var(--line);
-      border-radius: var(--radius-md);
-      background: var(--surface-soft);
+      grid-template-columns: repeat(7, minmax(0, 1fr));
+      gap: 8px;
     }
     .summary-item {
       min-width: 0;
-      padding-right: 12px;
-      border-right: 1px solid var(--line);
+      padding: 12px;
+      border: 1px solid var(--line);
+      border-radius: var(--radius-sm);
+      background: var(--surface-soft);
     }
-    .summary-item:last-child { border-right: 0; padding-right: 0; }
+    .summary-item[data-summary="case_cost"], .summary-item[data-summary="cost_standard"] {
+      border-color: #dbe4ff;
+      background: var(--primary-soft);
+    }
     .summary-label {
       display: block;
       margin-bottom: 4px;
@@ -503,10 +566,11 @@
     .summary-value {
       display: block;
       color: var(--ink);
-      font-size: 20px;
+      font-size: clamp(16px, 2vw, 21px);
       font-weight: 760;
       line-height: 1.2;
       font-variant-numeric: tabular-nums;
+      overflow-wrap: anywhere;
     }
     .table-wrap {
       width: 100%;
@@ -519,8 +583,7 @@
     }
     table {
       width: 100%;
-      min-width: 820px;
-      border-collapse: collapse;
+      border-spacing: 0;
       font-size: 14px;
     }
     th, td {
@@ -538,9 +601,18 @@
       font-size: 12.5px;
       font-weight: 760;
     }
-    th:nth-child(-n+3), td:nth-child(-n+3) { text-align: left; }
+    th:not([data-result-metric]), td:not([data-result-metric]) { text-align: left; }
     tbody tr:hover { background: var(--primary-soft); }
     tbody tr:last-child td { border-bottom: 0; }
+    #results :is(th, td):first-child {
+      position: sticky;
+      left: 0;
+      border-right: 1px solid var(--line);
+    }
+    #results th:first-child { z-index: 2; }
+    #results td:first-child { background: var(--surface); }
+    #results .aggregate-table td:first-child { background: var(--surface-soft); }
+    #results tr:hover td:first-child { background: var(--primary-soft); }
     .num, .date-value { font-variant-numeric: tabular-nums; }
     .pill {
       display: inline-flex;
@@ -580,17 +652,11 @@
       .topbar, .table-head, .section-head { align-items: stretch; flex-direction: column; }
       .chart-head { align-items: stretch; flex-direction: column; }
       .chart-stat { text-align: left; }
-      .topbar-actions { align-items: stretch; flex-direction: column-reverse; }
+      .topbar-actions { justify-content: flex-start; }
+      .topbar-actions .btn, .table-actions .btn { width: auto; }
       .controls { align-items: stretch; }
-      .table-actions { justify-content: stretch; }
-      .result-summary { grid-template-columns: 1fr; }
-      .summary-item {
-        padding-right: 0;
-        padding-bottom: 12px;
-        border-right: 0;
-        border-bottom: 1px solid var(--line);
-      }
-      .summary-item:last-child { padding-bottom: 0; border-bottom: 0; }
+      .table-actions { justify-content: flex-start; }
+      .result-summary { grid-template-columns: repeat(4, minmax(0, 1fr)); }
       .field, .btn, .custom-range, .segmented { width: 100%; }
       .date-range-field { min-width: 0; }
       .segmented { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -607,6 +673,13 @@
       h1 { font-size: 24px; }
       select, .text-select { font-size: 16px; }
     }
+    @media (max-width: 560px) {
+      .topbar, .card { padding: 16px; }
+      .topbar-actions .btn, .table-actions .btn { min-height: 40px; padding-inline: 10px; }
+      .section-nav a { flex: 1; min-width: 0; padding: 0 4px; font-size: 13px; }
+      .result-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      th, td { padding: 10px 12px; }
+    }
 
   </style>
 </head>
@@ -616,13 +689,13 @@
     <header class="topbar">
       <div class="topbar-main">
         <h1>人效、成本监控</h1>
+        <div class="latest-badge">最新数据日 <strong>2026-12-06</strong></div>
       </div>
       <div class="topbar-actions">
 
         <button class="btn announcement-toggle" id="announcement-toggle" type="button" aria-expanded="false" aria-controls="announcements" aria-label="查看公告">
           公告 <span class="announcement-badge" id="announcement-badge" hidden></span>
         </button>
-        <div class="latest-badge">最新：2026-12-06</div>
       </div>
     </header>
 
@@ -663,8 +736,14 @@
       </div>
     </section>
 
+    <nav class="section-nav" aria-label="看板导航">
+      <a href="#cost-trend-card">成本趋势</a>
+      <a href="#rate-trend-card">接通转化率</a>
+      <a href="#filter-card">成本查询</a>
+    </nav>
+
     <div class="stack">
-      <section class="card chart-card" id="cost-trend-card" aria-labelledby="trend-title">
+      <section class="card chart-card" id="cost-trend-card" aria-labelledby="trend-title" tabindex="-1">
         <div class="chart-head">
           <div class="chart-title-wrap">
             <h2 class="section-title" id="trend-title">单例子结算成本变化曲线</h2>
@@ -674,7 +753,7 @@
             <b id="trend-latest">-</b>
           </div>
         </div>
-<form id="chart-form" class="controls chart-controls js-range-form" method="get" data-scroll-target="cost-trend-card" data-static-readonly="true" onsubmit="return false">
+        <form id="chart-form" class="controls chart-controls js-range-form" method="get" data-scroll-target="cost-trend-card" data-static-readonly="true" onsubmit="return false">
 
             <input type="hidden" name="rate_chart_view" value="7d">
 
@@ -1405,7 +1484,7 @@
         </div>
       </section>
 
-      <section class="card chart-card" id="rate-trend-card" aria-labelledby="rate-trend-title">
+      <section class="card chart-card" id="rate-trend-card" aria-labelledby="rate-trend-title" tabindex="-1">
         <div class="chart-head">
           <div class="chart-title-wrap">
             <h2 class="section-title" id="rate-trend-title">接通转化率变化曲线</h2>
@@ -2146,11 +2225,11 @@
         </div>
       </section>
 
-      <section class="card" id="filter-card" aria-labelledby="filter-title">
+      <section class="card" id="filter-card" aria-labelledby="filter-title" tabindex="-1">
 
         <div class="section-head">
           <div>
-            <h2 class="section-title" id="filter-title">筛选</h2>
+            <h2 class="section-title" id="filter-title">成本查询</h2>
           </div>
         </div>
         <form id="table-form" class="controls js-range-form" method="get" data-scroll-target="results" data-static-readonly="true" onsubmit="return false">
@@ -2874,77 +2953,138 @@
         </form>
       </section>
 
-      <section class="card" id="results" aria-labelledby="result-title">
+      <section class="card" id="results" aria-labelledby="result-title" tabindex="-1">
         <div class="table-head">
           <div>
             <h2 class="section-title" id="result-title">结果明细</h2>
-            <div class="period-note" hidden>人效为所选期次日期内的模式整体人效；缺失数据以 — 显示。</div>
-            <div class="result-count">共 <b>2</b> 行 <span>最新一天</span></div>
+            <div class="result-count" role="status">共 <b id="result-row-count">2</b> 行</div>
           </div>
           <div class="table-actions">
-            <button class="btn btn-secondary js-panel-toggle" type="button" aria-expanded="false" aria-controls="day-aggregate-panel">day聚合</button>
+            <button class="btn btn-secondary js-panel-toggle" type="button" aria-expanded="false" aria-controls="day-aggregate-panel">按日汇总</button>
+            <button class="btn btn-secondary" id="show-result-metrics" type="button" aria-haspopup="dialog" aria-controls="metric-dialog" hidden>选择指标</button>
 
           </div>
         </div>
+        <ul class="applied-filters" aria-label="已应用的筛选">
+          <li id="result-date-filter">最新一天</li>
+          <li id="result-mode-filter">全部流转模式</li>
+          <li id="result-xuebu-filter">全部学部</li>
+          <li id="result-period-filter" hidden></li>
+        </ul>
+        <p class="period-note" hidden>人效为所选期次日期内的模式整体人效，缺失数据以 — 显示。</p>
+        <dialog class="metric-dialog" id="metric-dialog" aria-labelledby="metric-dialog-title">
+          <form class="metric-form" method="dialog">
+            <h3 class="section-title" id="metric-dialog-title">选择指标</h3>
+            <input class="text-select metric-search" type="search" aria-label="搜索指标" placeholder="搜索指标" autofocus>
+            <div class="metric-options">
+
+              <label class="mode-option"><input type="checkbox" value="人效" data-aggregate-key="efficiency" checked><span>人效</span></label>
+
+              <label class="mode-option"><input type="checkbox" value="人效目标" data-aggregate-key="target" checked><span>人效目标</span></label>
+
+              <label class="mode-option"><input type="checkbox" value="单量" data-aggregate-key="total_examples" checked><span>单量</span></label>
+
+              <label class="mode-option"><input type="checkbox" value="出勤" data-aggregate-key="" checked><span>出勤</span></label>
+
+              <label class="mode-option"><input type="checkbox" value="线路成本" data-aggregate-key="line_cost" checked><span>线路成本</span></label>
+
+              <label class="mode-option"><input type="checkbox" value="成本标" data-aggregate-key="cost_standard" checked><span>成本标</span></label>
+
+              <label class="mode-option"><input type="checkbox" value="单例子结算成本" data-aggregate-key="case_cost" checked><span>单例子结算成本</span></label>
+
+              <label class="mode-option"><input type="checkbox" value="接通转化率" data-aggregate-key="rate" checked><span>接通转化率</span></label>
+
+            </div>
+            <p class="metric-empty" role="status" hidden>没有匹配的指标</p>
+            <div class="table-actions">
+              <button class="btn btn-secondary" id="cancel-result-metrics" type="button">取消</button>
+              <button class="btn btn-primary" type="submit">确定</button>
+            </div>
+          </form>
+        </dialog>
         <div class="aggregate-panel">
           <div class="result-summary" aria-label="当前筛选聚合数据">
-            <div class="summary-item">
+
+            <div class="summary-item" data-summary="efficiency">
               <span class="summary-label">人效</span>
               <span class="summary-value">7.2</span>
             </div>
-            <div class="summary-item">
+
+            <div class="summary-item" data-summary="target">
               <span class="summary-label">人效目标</span>
               <span class="summary-value">6.6</span>
             </div>
-            <div class="summary-item">
+
+            <div class="summary-item" data-summary="total_examples">
               <span class="summary-label">单量</span>
               <span class="summary-value">928</span>
             </div>
-            <div class="summary-item">
+
+            <div class="summary-item" data-summary="line_cost">
               <span class="summary-label">线路成本</span>
               <span class="summary-value">16.9</span>
             </div>
-            <div class="summary-item">
+
+            <div class="summary-item" data-summary="cost_standard">
               <span class="summary-label">成本标</span>
               <span class="summary-value">40.0</span>
             </div>
-            <div class="summary-item">
+
+            <div class="summary-item" data-summary="case_cost">
               <span class="summary-label">单例子结算成本</span>
               <span class="summary-value">43.9</span>
             </div>
-            <div class="summary-item">
+
+            <div class="summary-item" data-summary="rate">
               <span class="summary-label">接通转化率</span>
               <span class="summary-value">0.57%</span>
             </div>
+
           </div>
         </div>
         <div class="aggregate-panel" id="day-aggregate-panel" hidden>
-          <div class="aggregate-table-wrap" aria-label="当前筛选 day 聚合数据">
+          <div class="aggregate-table-wrap" role="region" tabindex="0" aria-label="按日汇总表">
 
               <table class="aggregate-table">
                 <thead>
                   <tr>
-                    <th>日期</th>
-                    <th>人效</th>
-                    <th>人效目标</th>
-                    <th>单量</th>
-                    <th>线路成本</th>
-                    <th>成本标</th>
-                    <th>单例子结算成本</th>
-                    <th>接通转化率</th>
+                    <th scope="col">日期</th>
+
+                    <th scope="col" data-result-metric="人效">人效</th>
+
+                    <th scope="col" data-result-metric="人效目标">人效目标</th>
+
+                    <th scope="col" data-result-metric="单量">单量</th>
+
+                    <th scope="col" data-result-metric="线路成本">线路成本</th>
+
+                    <th scope="col" data-result-metric="成本标">成本标</th>
+
+                    <th scope="col" data-result-metric="单例子结算成本">单例子结算成本</th>
+
+                    <th scope="col" data-result-metric="接通转化率">接通转化率</th>
+
                   </tr>
                 </thead>
                 <tbody>
 
                     <tr>
                       <td class="date-value">2026-12-06</td>
-                      <td class="num">7.2</td>
-                      <td class="num">6.6</td>
-                      <td class="num">928</td>
-                      <td class="num">16.9</td>
-                      <td class="num">40.0</td>
-                      <td class="num">43.9</td>
-                      <td class="num">0.57%</td>
+
+                      <td class="num" data-result-metric="人效">7.2</td>
+
+                      <td class="num" data-result-metric="人效目标">6.6</td>
+
+                      <td class="num" data-result-metric="单量">928</td>
+
+                      <td class="num" data-result-metric="线路成本">16.9</td>
+
+                      <td class="num" data-result-metric="成本标">40.0</td>
+
+                      <td class="num" data-result-metric="单例子结算成本">43.9</td>
+
+                      <td class="num" data-result-metric="接通转化率">0.57%</td>
+
                     </tr>
 
                 </tbody>
@@ -2952,23 +3092,32 @@
 
           </div>
         </div>
-        <div class="table-wrap">
+        <div class="table-wrap" role="region" tabindex="0" aria-label="结果明细表">
 
             <table>
               <thead>
                 <tr>
-                  <th>日期</th>
-                  <th>流转模式</th>
-                  <th>学部</th>
+                  <th scope="col">日期</th>
+                  <th scope="col">流转模式</th>
+                  <th scope="col">学部</th>
 
-                  <th>人效</th>
-                  <th>人效目标</th>
-                  <th>单量</th>
-                  <th>出勤</th>
-                  <th>线路成本</th>
-                  <th>成本标</th>
-                  <th>单例子结算成本</th>
-                  <th>接通转化率</th>
+
+                  <th scope="col" data-result-metric="人效">人效</th>
+
+                  <th scope="col" data-result-metric="人效目标">人效目标</th>
+
+                  <th scope="col" data-result-metric="单量">单量</th>
+
+                  <th scope="col" data-result-metric="出勤">出勤</th>
+
+                  <th scope="col" data-result-metric="线路成本">线路成本</th>
+
+                  <th scope="col" data-result-metric="成本标">成本标</th>
+
+                  <th scope="col" data-result-metric="单例子结算成本">单例子结算成本</th>
+
+                  <th scope="col" data-result-metric="接通转化率">接通转化率</th>
+
                 </tr>
               </thead>
               <tbody>
@@ -2978,14 +3127,23 @@
                     <td><span class="pill mode">爆量再植课</span></td>
                     <td><span class="pill x初中">初中</span></td>
 
-                    <td class="num">7.2</td>
-                    <td class="num">6.6</td>
-                    <td class="num">303</td>
-                    <td class="num">134</td>
-                    <td class="num">26.6</td>
-                    <td class="num">40.0</td>
-                    <td class="num">53.6</td>
-                    <td class="num">0.36%</td>
+
+                    <td class="num" data-result-metric="人效">7.2</td>
+
+                    <td class="num" data-result-metric="人效目标">6.6</td>
+
+                    <td class="num" data-result-metric="单量">303</td>
+
+                    <td class="num" data-result-metric="出勤">134</td>
+
+                    <td class="num" data-result-metric="线路成本">26.6</td>
+
+                    <td class="num" data-result-metric="成本标">40.0</td>
+
+                    <td class="num" data-result-metric="单例子结算成本">53.6</td>
+
+                    <td class="num" data-result-metric="接通转化率">0.36%</td>
+
                   </tr>
 
                   <tr>
@@ -2993,14 +3151,23 @@
                     <td><span class="pill mode">爆量再植课</span></td>
                     <td><span class="pill x高中">高中</span></td>
 
-                    <td class="num">7.2</td>
-                    <td class="num">6.6</td>
-                    <td class="num">625</td>
-                    <td class="num">134</td>
-                    <td class="num">12.3</td>
-                    <td class="num">40.0</td>
-                    <td class="num">39.3</td>
-                    <td class="num">0.80%</td>
+
+                    <td class="num" data-result-metric="人效">7.2</td>
+
+                    <td class="num" data-result-metric="人效目标">6.6</td>
+
+                    <td class="num" data-result-metric="单量">625</td>
+
+                    <td class="num" data-result-metric="出勤">134</td>
+
+                    <td class="num" data-result-metric="线路成本">12.3</td>
+
+                    <td class="num" data-result-metric="成本标">40.0</td>
+
+                    <td class="num" data-result-metric="单例子结算成本">39.3</td>
+
+                    <td class="num" data-result-metric="接通转化率">0.80%</td>
+
                   </tr>
 
               </tbody>
@@ -3012,6 +3179,84 @@
   </main>
 
   <script>
+    const sectionNav = document.querySelector(".section-nav");
+    const sectionLinks = Array.from(sectionNav.querySelectorAll("a"));
+    const linkedSections = sectionLinks.map((link) => document.querySelector(link.hash));
+    let currentSection;
+    const updateSectionNav = () => {
+      const atBottom = window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 1;
+      const cutoff = atBottom ? window.innerHeight : sectionNav.getBoundingClientRect().bottom + 20;
+      let activeSection = 0;
+      linkedSections.forEach((section, index) => {
+        if (section.getBoundingClientRect().top <= cutoff) activeSection = index;
+      });
+      const activeLink = sectionLinks[activeSection];
+      if (activeLink === currentSection) return;
+      currentSection?.removeAttribute("aria-current");
+      activeLink.setAttribute("aria-current", "location");
+      currentSection = activeLink;
+    };
+    window.addEventListener("scroll", updateSectionNav, { passive: true });
+    window.addEventListener("resize", updateSectionNav);
+    updateSectionNav();
+
+    const results = document.getElementById("results");
+    const metricDialog = document.getElementById("metric-dialog");
+    const metricTrigger = document.getElementById("show-result-metrics");
+    const metricSearch = metricDialog.querySelector("input[type='search']");
+    const metricInputs = Array.from(metricDialog.querySelectorAll("input[type='checkbox']"));
+    const metricEmpty = metricDialog.querySelector(".metric-empty");
+    const metricStorageKey = "renxiao-result-metrics-v1";
+    const allResultMetrics = metricInputs.map((input) => input.value);
+    let confirmedMetrics = new Set(allResultMetrics);
+    try {
+      const savedMetrics = JSON.parse(window.localStorage.getItem(metricStorageKey));
+      if (Array.isArray(savedMetrics)) {
+        const availableMetrics = savedMetrics.filter((label) => allResultMetrics.includes(label));
+        if (availableMetrics.length || !savedMetrics.length) confirmedMetrics = new Set(availableMetrics);
+      }
+    } catch {
+      // Column selection still works when storage is unavailable.
+    }
+
+    const applyResultMetrics = () => {
+      results.querySelectorAll("[data-result-metric]").forEach((cell) => {
+        cell.hidden = !confirmedMetrics.has(cell.dataset.resultMetric);
+      });
+      metricTrigger.textContent = `选择指标（${confirmedMetrics.size}）`;
+    };
+    const filterMetricOptions = () => {
+      const query = metricSearch.value.trim().toLowerCase();
+      for (const input of metricInputs) {
+        input.closest("label").hidden = !input.value.toLowerCase().includes(query);
+      }
+      metricEmpty.hidden = metricInputs.some((input) => !input.closest("label").hidden);
+    };
+    if (typeof metricDialog.showModal === "function") {
+      metricTrigger.hidden = false;
+      metricTrigger.addEventListener("click", () => {
+        metricSearch.value = "";
+        metricInputs.forEach((input) => { input.checked = confirmedMetrics.has(input.value); });
+        filterMetricOptions();
+        metricDialog.showModal();
+      });
+      metricSearch.addEventListener("input", filterMetricOptions);
+      document.getElementById("cancel-result-metrics").addEventListener("click", () => metricDialog.close());
+      metricDialog.querySelector("form").addEventListener("submit", (event) => {
+        event.preventDefault();
+        confirmedMetrics = new Set(metricInputs.filter((input) => input.checked).map((input) => input.value));
+        try {
+          window.localStorage.setItem(metricStorageKey, JSON.stringify([...confirmedMetrics]));
+        } catch {
+          // Keep the selected columns for this page visit.
+        }
+        applyResultMetrics();
+        metricDialog.close();
+      });
+      results.addEventListener("result-tables-rendered", applyResultMetrics);
+      applyResultMetrics();
+    }
+
     document.querySelectorAll(".js-range-form").forEach((form) => {
       const viewInput = form.querySelector(".js-view-input");
       const customRange = form.querySelector(".custom-range");
@@ -3503,46 +3748,62 @@
     return f.view;
   }
 
+  var resultMetrics = Array.from(document.querySelectorAll('#metric-dialog input[type="checkbox"]'));
+  var dailyMetrics = resultMetrics.filter(function (input) { return input.dataset.aggregateKey; });
+
+  function metricHeaders(metrics) {
+    return metrics.map(function (input) {
+      return '<th scope="col" data-result-metric="' + input.value + '">' + input.value + '</th>';
+    }).join('');
+  }
+
+  function metricValues(metrics, readValue) {
+    return metrics.map(function (input) {
+      return '<td class="num" data-result-metric="' + input.value + '">' + readValue(input) + '</td>';
+    }).join('');
+  }
+
   function renderTable(rows, f, workforce) {
-    var note = document.querySelector('#results .period-note');
-    if (note) note.hidden = !f.periods.length;
+    document.querySelector('#results .period-note').hidden = !f.periods.length;
+    document.getElementById('result-date-filter').textContent = viewLabel(f);
+    document.getElementById('result-mode-filter').textContent = f.modes.join('、') || '全部流转模式';
+    document.getElementById('result-xuebu-filter').textContent = f.xuebus.join('、') || '全部学部';
+    var periodFilter = document.getElementById('result-period-filter');
+    periodFilter.textContent = f.periods.join('、');
+    periodFilter.hidden = !f.periods.length;
+
     var wrap = document.querySelector('#results .table-wrap');
     if (!rows.length) {
       wrap.innerHTML = '<div class="empty"><strong>没有符合条件的结果</strong><br>调整筛选条件后重新查询。</div>';
     } else {
       var body = rows.map(function (r) {
+        var values = {
+          '人效': fmtNum(r['人效'], 1),
+          '人效目标': fmtNum(r['人效目标'], 1),
+          '单量': fmtInt(r['单量']),
+          '出勤': fmtInt(r['出勤']),
+          '线路成本': fmtCost(r['线路成本']),
+          '成本标': fmtCost(r['成本标']),
+          '单例子结算成本': fmtCost(r['单例子结算成本']),
+          '接通转化率': fmtRate(r['接通转化率'])
+        };
         return '<tr>' +
           '<td class="date-value">' + esc(r['日期']) + '</td>' +
           '<td><span class="pill mode">' + esc(r['流转模式']) + '</span></td>' +
           '<td><span class="pill x' + esc(r['学部']) + '">' + esc(r['学部']) + '</span></td>' +
           (f.periods.length ? '<td>' + esc(r['流量期次']) + '</td>' : '') +
-          '<td class="num">' + fmtNum(r['人效'], 1) + '</td>' +
-          '<td class="num">' + fmtNum(r['人效目标'], 1) + '</td>' +
-          '<td class="num">' + fmtInt(r['单量']) + '</td>' +
-          '<td class="num">' + fmtInt(r['出勤']) + '</td>' +
-          '<td class="num">' + fmtCost(r['线路成本']) + '</td>' +
-          '<td class="num">' + fmtCost(r['成本标']) + '</td>' +
-          '<td class="num">' + fmtCost(r['单例子结算成本']) + '</td>' +
-          '<td class="num">' + fmtRate(r['接通转化率']) + '</td>' +
+          metricValues(resultMetrics, function (input) { return values[input.value]; }) +
           '</tr>';
       }).join('');
       wrap.innerHTML = '<table><thead><tr>' +
-        '<th>日期</th><th>流转模式</th><th>学部</th>' + (f.periods.length ? '<th>流量期次</th>' : '') + '<th>人效</th><th>人效目标</th><th>单量</th><th>出勤</th>' +
-        '<th>线路成本</th><th>成本标</th><th>单例子结算成本</th><th>接通转化率</th>' +
+        '<th scope="col">日期</th><th scope="col">流转模式</th><th scope="col">学部</th>' +
+        (f.periods.length ? '<th scope="col">流量期次</th>' : '') + metricHeaders(resultMetrics) +
         '</tr></thead><tbody>' + body + '</tbody></table>';
     }
     var agg = aggregate(rows, workforce);
-    var summary = document.querySelector('#results .result-summary');
-    if (summary) {
-      summary.innerHTML =
-        '<div class="summary-item"><span class="summary-label">人效</span><span class="summary-value">' + agg.efficiency + '</span></div>' +
-        '<div class="summary-item"><span class="summary-label">人效目标</span><span class="summary-value">' + agg.target + '</span></div>' +
-        '<div class="summary-item"><span class="summary-label">单量</span><span class="summary-value">' + agg.total_examples + '</span></div>' +
-        '<div class="summary-item"><span class="summary-label">线路成本</span><span class="summary-value">' + agg.line_cost + '</span></div>' +
-        '<div class="summary-item"><span class="summary-label">成本标</span><span class="summary-value">' + agg.cost_standard + '</span></div>' +
-        '<div class="summary-item"><span class="summary-label">单例子结算成本</span><span class="summary-value">' + agg.case_cost + '</span></div>' +
-        '<div class="summary-item"><span class="summary-label">接通转化率</span><span class="summary-value">' + agg.rate + '</span></div>';
-    }
+    document.querySelectorAll('#results [data-summary]').forEach(function (item) {
+      item.querySelector('.summary-value').textContent = agg[item.dataset.summary];
+    });
     var daily = aggregateByDate(rows, workforce);
     var dailyWrap = document.querySelector('#results .aggregate-table-wrap');
     if (dailyWrap) {
@@ -3552,23 +3813,16 @@
         var dailyBody = daily.map(function (r) {
           return '<tr>' +
             '<td class="date-value">' + esc(r.date) + '</td>' +
-            '<td class="num">' + r.efficiency + '</td>' +
-            '<td class="num">' + r.target + '</td>' +
-            '<td class="num">' + r.total_examples + '</td>' +
-            '<td class="num">' + r.line_cost + '</td>' +
-            '<td class="num">' + r.cost_standard + '</td>' +
-            '<td class="num">' + r.case_cost + '</td>' +
-            '<td class="num">' + r.rate + '</td>' +
+            metricValues(dailyMetrics, function (input) { return r[input.dataset.aggregateKey]; }) +
             '</tr>';
         }).join('');
         dailyWrap.innerHTML = '<table class="aggregate-table"><thead><tr>' +
-          '<th>日期</th><th>人效</th><th>人效目标</th><th>单量</th><th>线路成本</th><th>成本标</th>' +
-          '<th>单例子结算成本</th><th>接通转化率</th>' +
+          '<th scope="col">日期</th>' + metricHeaders(dailyMetrics) +
           '</tr></thead><tbody>' + dailyBody + '</tbody></table>';
       }
     }
-    document.querySelector('#results .result-count').innerHTML =
-      '共 <b>' + rows.length + '</b> 行 <span>' + viewLabel(f) + '</span>';
+    document.getElementById('result-row-count').textContent = rows.length;
+    document.getElementById('results').dispatchEvent(new Event('result-tables-rendered'));
   }
 
   function costTrendPoints(f) {

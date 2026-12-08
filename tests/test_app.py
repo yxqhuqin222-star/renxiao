@@ -53,7 +53,8 @@ class TestAppAggregates(unittest.TestCase):
             client.post(url, data={**form, "month": "2026-11", "cost_standard": "20"})
             self.assertEqual("15.0", _table_aggregate(pipeline.fetch_filtered(view="all"))["cost_standard"])
             html = client.get("/").get_data(as_text=True)
-            self.assertRegex(html, r"<th>线路成本</th>\s*<th>成本标</th>")
+            self.assertRegex(html, r'<th scope="col" data-result-metric="线路成本">线路成本</th>\s*'
+                                   r'<th scope="col" data-result-metric="成本标">成本标</th>')
             workbook = openpyxl.load_workbook(io.BytesIO(client.get("/download").data))
             self.assertEqual(("线路成本", "成本标"), tuple(cell.value for cell in workbook.active[1][6:8]))
             self.assertEqual(20, workbook.active.cell(2, 8).value)

@@ -183,46 +183,62 @@ CLIENT_JS = r"""
     return f.view;
   }
 
+  var resultMetrics = Array.from(document.querySelectorAll('#metric-dialog input[type="checkbox"]'));
+  var dailyMetrics = resultMetrics.filter(function (input) { return input.dataset.aggregateKey; });
+
+  function metricHeaders(metrics) {
+    return metrics.map(function (input) {
+      return '<th scope="col" data-result-metric="' + input.value + '">' + input.value + '</th>';
+    }).join('');
+  }
+
+  function metricValues(metrics, readValue) {
+    return metrics.map(function (input) {
+      return '<td class="num" data-result-metric="' + input.value + '">' + readValue(input) + '</td>';
+    }).join('');
+  }
+
   function renderTable(rows, f, workforce) {
-    var note = document.querySelector('#results .period-note');
-    if (note) note.hidden = !f.periods.length;
+    document.querySelector('#results .period-note').hidden = !f.periods.length;
+    document.getElementById('result-date-filter').textContent = viewLabel(f);
+    document.getElementById('result-mode-filter').textContent = f.modes.join('、') || '全部流转模式';
+    document.getElementById('result-xuebu-filter').textContent = f.xuebus.join('、') || '全部学部';
+    var periodFilter = document.getElementById('result-period-filter');
+    periodFilter.textContent = f.periods.join('、');
+    periodFilter.hidden = !f.periods.length;
+
     var wrap = document.querySelector('#results .table-wrap');
     if (!rows.length) {
       wrap.innerHTML = '<div class="empty"><strong>没有符合条件的结果</strong><br>调整筛选条件后重新查询。</div>';
     } else {
       var body = rows.map(function (r) {
+        var values = {
+          '人效': fmtNum(r['人效'], 1),
+          '人效目标': fmtNum(r['人效目标'], 1),
+          '单量': fmtInt(r['单量']),
+          '出勤': fmtInt(r['出勤']),
+          '线路成本': fmtCost(r['线路成本']),
+          '成本标': fmtCost(r['成本标']),
+          '单例子结算成本': fmtCost(r['单例子结算成本']),
+          '接通转化率': fmtRate(r['接通转化率'])
+        };
         return '<tr>' +
           '<td class="date-value">' + esc(r['日期']) + '</td>' +
           '<td><span class="pill mode">' + esc(r['流转模式']) + '</span></td>' +
           '<td><span class="pill x' + esc(r['学部']) + '">' + esc(r['学部']) + '</span></td>' +
           (f.periods.length ? '<td>' + esc(r['流量期次']) + '</td>' : '') +
-          '<td class="num">' + fmtNum(r['人效'], 1) + '</td>' +
-          '<td class="num">' + fmtNum(r['人效目标'], 1) + '</td>' +
-          '<td class="num">' + fmtInt(r['单量']) + '</td>' +
-          '<td class="num">' + fmtInt(r['出勤']) + '</td>' +
-          '<td class="num">' + fmtCost(r['线路成本']) + '</td>' +
-          '<td class="num">' + fmtCost(r['成本标']) + '</td>' +
-          '<td class="num">' + fmtCost(r['单例子结算成本']) + '</td>' +
-          '<td class="num">' + fmtRate(r['接通转化率']) + '</td>' +
+          metricValues(resultMetrics, function (input) { return values[input.value]; }) +
           '</tr>';
       }).join('');
       wrap.innerHTML = '<table><thead><tr>' +
-        '<th>日期</th><th>流转模式</th><th>学部</th>' + (f.periods.length ? '<th>流量期次</th>' : '') + '<th>人效</th><th>人效目标</th><th>单量</th><th>出勤</th>' +
-        '<th>线路成本</th><th>成本标</th><th>单例子结算成本</th><th>接通转化率</th>' +
+        '<th scope="col">日期</th><th scope="col">流转模式</th><th scope="col">学部</th>' +
+        (f.periods.length ? '<th scope="col">流量期次</th>' : '') + metricHeaders(resultMetrics) +
         '</tr></thead><tbody>' + body + '</tbody></table>';
     }
     var agg = aggregate(rows, workforce);
-    var summary = document.querySelector('#results .result-summary');
-    if (summary) {
-      summary.innerHTML =
-        '<div class="summary-item"><span class="summary-label">人效</span><span class="summary-value">' + agg.efficiency + '</span></div>' +
-        '<div class="summary-item"><span class="summary-label">人效目标</span><span class="summary-value">' + agg.target + '</span></div>' +
-        '<div class="summary-item"><span class="summary-label">单量</span><span class="summary-value">' + agg.total_examples + '</span></div>' +
-        '<div class="summary-item"><span class="summary-label">线路成本</span><span class="summary-value">' + agg.line_cost + '</span></div>' +
-        '<div class="summary-item"><span class="summary-label">成本标</span><span class="summary-value">' + agg.cost_standard + '</span></div>' +
-        '<div class="summary-item"><span class="summary-label">单例子结算成本</span><span class="summary-value">' + agg.case_cost + '</span></div>' +
-        '<div class="summary-item"><span class="summary-label">接通转化率</span><span class="summary-value">' + agg.rate + '</span></div>';
-    }
+    document.querySelectorAll('#results [data-summary]').forEach(function (item) {
+      item.querySelector('.summary-value').textContent = agg[item.dataset.summary];
+    });
     var daily = aggregateByDate(rows, workforce);
     var dailyWrap = document.querySelector('#results .aggregate-table-wrap');
     if (dailyWrap) {
@@ -232,23 +248,16 @@ CLIENT_JS = r"""
         var dailyBody = daily.map(function (r) {
           return '<tr>' +
             '<td class="date-value">' + esc(r.date) + '</td>' +
-            '<td class="num">' + r.efficiency + '</td>' +
-            '<td class="num">' + r.target + '</td>' +
-            '<td class="num">' + r.total_examples + '</td>' +
-            '<td class="num">' + r.line_cost + '</td>' +
-            '<td class="num">' + r.cost_standard + '</td>' +
-            '<td class="num">' + r.case_cost + '</td>' +
-            '<td class="num">' + r.rate + '</td>' +
+            metricValues(dailyMetrics, function (input) { return r[input.dataset.aggregateKey]; }) +
             '</tr>';
         }).join('');
         dailyWrap.innerHTML = '<table class="aggregate-table"><thead><tr>' +
-          '<th>日期</th><th>人效</th><th>人效目标</th><th>单量</th><th>线路成本</th><th>成本标</th>' +
-          '<th>单例子结算成本</th><th>接通转化率</th>' +
+          '<th scope="col">日期</th>' + metricHeaders(dailyMetrics) +
           '</tr></thead><tbody>' + dailyBody + '</tbody></table>';
       }
     }
-    document.querySelector('#results .result-count').innerHTML =
-      '共 <b>' + rows.length + '</b> 行 <span>' + viewLabel(f) + '</span>';
+    document.getElementById('result-row-count').textContent = rows.length;
+    document.getElementById('results').dispatchEvent(new Event('result-tables-rendered'));
   }
 
   function costTrendPoints(f) {
