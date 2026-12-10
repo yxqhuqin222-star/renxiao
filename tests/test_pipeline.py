@@ -46,6 +46,7 @@ class TestPipeline(unittest.TestCase):
     def test_compute_result_normalizes_supported_date_formats(self):
         tongshi_rows = [
             {"日期": "20260819", "模式": "爆量算法池", "学部": "小学", "AI接通数": 200, "例子数": 10, "话单分钟数": 100},
+            {"日期": "2026-08-19", "模式": "爆量算法池", "学部": " 自拼 ", "AI接通数": 100, "例子数": 0, "话单分钟数": 200},
         ]
         zhuanhua_rows = [
             {"日期": "2026/08/19", "流转模式": "爆量算法池", "单量": 50, "出勤": 10},
@@ -57,8 +58,11 @@ class TestPipeline(unittest.TestCase):
         rows, skipped = pipeline.compute_result(tongshi_rows, zhuanhua_rows, mubiao_rows)
 
         self.assertEqual([], skipped)
-        self.assertEqual("2026-08-19", rows[0][0])
+        self.assertEqual(1, len(rows))
+        self.assertEqual(("2026-08-19", "爆量算法池", "小学"), rows[0][:3])
         self.assertEqual(4.5, rows[0][4])
+        self.assertAlmostEqual(2.55, rows[0][5])
+        self.assertAlmostEqual(10 / 300, rows[0][7])
 
     def test_compute_result_uses_existing_cost_rules(self):
         original_db = S.DB_PATH

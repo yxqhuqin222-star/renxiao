@@ -108,7 +108,7 @@ def build_report(tongshi, zhuanhua, mode: str, today: date):
     tongshi = [
         {**row, "学部": "小学"}
         if str(row.get("模式") or "").strip() == "爆量再植课"
-        and str(row.get("学部") or "").strip() in {"其他", "自拼"}
+        and str(row.get("学部") or "").strip() == "其他"
         else row
         for row in tongshi
     ]

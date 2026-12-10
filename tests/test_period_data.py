@@ -38,6 +38,25 @@ class TestPeriodData(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "高中/秋5期"):
             period_ranges(rows)
 
+    def test_primary_period_filters_and_merges_self_group_before_calculation(self):
+        ranges = {("小学", "寒1期"): ("2026-10-30", "2026-11-05")}
+        rows = [
+            {"日期": "2026-11-05", "模式": "大神", "学部": "小学", "流量期次": "寒1期",
+             "例子数": 10, "AI接通数": 100, "话单分钟数": 50, "全量线索": 200},
+            {"日期": "2026-11-05", "模式": "大神", "学部": " 自拼 ", "流量期次_学部": "寒_1",
+             "例子数": 10, "AI接通数": 300, "话单分钟数": 150, "全量线索": 800},
+            {"日期": "2026-11-06", "模式": "大神", "学部": "自拼", "流量期次": "寒1期", "例子数": 900},
+        ]
+        with patch("period_data.load_labor_cost_rules", return_value=[]):
+            detail, _ = build_period_rows(rows, [], [], ranges, ["小学"], ["寒1期"], [], rules=[])
+        self.assertEqual(1, len(detail))
+        row = detail[0]
+        self.assertEqual(("小学", "寒1期", 20, 400),
+                         (row["学部"], row["流量期次"], row["单量"], row["AI接通数"]))
+        self.assertAlmostEqual(0.05, row["接通转化率"])
+        self.assertAlmostEqual(0.85, row["线路成本"])
+        self.assertEqual(" 自拼 ", rows[1]["学部"])
+
     def test_period_aggregate_keeps_workforce_without_traffic_and_missing_cost(self):
         ranges = {("高中", "寒1期"): ("2026-10-30", "2026-11-05"),
                   ("初中", "寒1期"): ("2026-10-30", "2026-11-05")}

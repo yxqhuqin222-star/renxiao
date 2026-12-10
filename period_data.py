@@ -6,7 +6,7 @@ import re
 from collections import defaultdict
 from typing import Any
 
-from pipeline import aggregate_mubiao, cost_standard, labor_cost, load_labor_cost_rules, normalize_date
+from pipeline import aggregate_mubiao, cost_standard, labor_cost, load_labor_cost_rules, normalize_date, normalize_tongshi_department
 from config import settings as S
 
 
@@ -50,8 +50,8 @@ def select_period_data(
     selected_tongshi = []
     for row in tongshi:
         day = normalize_date(row.get("日期"))
-        department = str(row.get("学部") or "").strip()
-        period = normalize_period(row.get("流量期次"))
+        department = normalize_tongshi_department(row.get("学部"))
+        period = normalize_period(row.get("流量期次") or row.get("流量期次_学部"))
         mode = str(row.get("模式") or "").strip()
         if not day or mode in S.DASHBOARD_HIDDEN_MODES or (modes and mode not in modes):
             continue
@@ -83,7 +83,7 @@ def build_period_rows(tongshi, zhuanhua, mubiao, ranges, departments, periods, m
     buckets = {}
     for item in traffic:
         key = (normalize_date(item.get("日期")), str(item.get("模式") or "").strip(),
-               str(item.get("学部") or "").strip(), normalize_period(item.get("流量期次")))
+               normalize_tongshi_department(item.get("学部")), normalize_period(item.get("流量期次") or item.get("流量期次_学部")))
         bucket = buckets.setdefault(key, {"例子数": 0., "AI接通数": 0., "话单分钟数": 0.})
         for field in bucket:
             value = item.get(field)

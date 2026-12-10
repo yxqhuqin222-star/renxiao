@@ -568,6 +568,10 @@ def _period_sources():
         ("人效目标", mubiao, S.MUBIAO_REQUIRED),
     ):
         missing_headers = validate_headers(data, required)
+        if name == "tongshi" and "流量期次" in missing_headers and "流量期次_学部" in (data[0].keys() if data else ()):
+            for row in data:
+                row["流量期次"] = row.get("流量期次_学部")
+            missing_headers = validate_headers(data, required)
         if missing_headers:
             raise ValueError(f"{name}缺少字段：" + "、".join(missing_headers))
     ranges = period_ranges(mapping)

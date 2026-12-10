@@ -48,6 +48,7 @@ class TestWeeklyReport(unittest.TestCase):
             traffic(day, "初中", 10, 500, 300, mode),
             traffic(day, "小学", 2, 200, 100),
             traffic(day, "其他", 5, 400, 900),
+            traffic(day, "自拼", 3, 300, 150),
         ]
         workforce = [
             {"日期": day, "流转模式": work_mode, "单量": 100, "出勤": 10}
@@ -62,9 +63,9 @@ class TestWeeklyReport(unittest.TestCase):
         self.assertEqual((primary.examples, primary.connected, primary.minutes), (10, 1000, 1000))
         self.assertEqual(primary.cells(), ("10", "1.00%", "9", "39"))
         self.assertEqual(total.examples, 20)
-        self.assertEqual(expert_subtotals["小学"].examples, 2)
-        self.assertEqual(expert_total.examples, 2)
-        self.assertEqual([row["学部"] for row in rows], ["小学", "其他", "自拼", "初中", "小学", "其他"])
+        self.assertEqual(expert_subtotals["小学"].examples, 5)
+        self.assertEqual(expert_total.examples, 5)
+        self.assertEqual([row["学部"] for row in rows], ["小学", "其他", "自拼", "初中", "小学", "其他", "自拼"])
 
     def test_period_change_uses_unrounded_rates_and_requires_a_baseline(self):
         previous = Totals(examples=40, connected=10000)

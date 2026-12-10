@@ -75,17 +75,21 @@ def validate_headers(sheet_rows: list[dict[str, Any]], required: set[str]) -> li
     return sorted(required - set(sheet_rows[0].keys()))
 
 
+def normalize_tongshi_department(value: Any) -> str:
+    department = str(value).strip() if value is not None else ""
+    return "小学" if department == "自拼" else department
+
+
 def aggregate_tongshi(tongshi_rows: list[dict[str, Any]]) -> dict[tuple[str, str, str], dict[str, float | None]]:
     agg: dict[tuple[str, str, str], dict[str, float | None]] = {}
     for row in tongshi_rows:
         day = normalize_date(row.get("日期"))
         mode = row.get("模式")
-        xuebu = row.get("学部")
-        if not day or mode is None or xuebu is None:
+        xuebu = normalize_tongshi_department(row.get("学部"))
+        if not day or mode is None or not xuebu:
             continue
         mode = str(mode).strip()
-        xuebu = str(xuebu).strip()
-        if not mode or not xuebu:
+        if not mode:
             continue
         bucket = agg.setdefault((day, mode, xuebu), {"hd": 0.0, "ex": 0.0, "ai": 0.0, "rate": None})
         bucket["hd"] = float(bucket["hd"] or 0.0) + _to_float(row.get("话单分钟数"))
